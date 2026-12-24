@@ -333,6 +333,44 @@ class SpotixAudioHandler extends BaseAudioHandler
     await super.stop();
   }
 
+  Future<void> handleSongDeleted(int songId) async {
+    final currentQueue = _state.queue;
+    if (!currentQueue.any((s) => s.id == songId)) return;
+
+    final wasCurrentSong = _state.currentSong?.id == songId;
+    final wasPlaying = _state.isPlaying;
+    final currentIdx = _state.currentIndex;
+    final remaining = currentQueue.where((s) => s.id != songId).toList();
+
+    if (!wasCurrentSong) return;
+
+    if (remaining.isEmpty) {
+      await stop();
+      queue.add(const []);
+      mediaItem.add(null);
+      _trackedSongId = null;
+      _hasCountedCurrentPlay = false;
+      _accumulatedPlayDuration = Duration.zero;
+      _playSegmentStartedAt = null;
+      _emitState(const PlayerStateEntity());
+      return;
+    }
+
+    if (wasPlaying) {
+      final nextIndex = currentIdx.clamp(0, remaining.length - 1);
+      await setQueueAndPlay(remaining, nextIndex);
+    } else {
+      await stop();
+      queue.add(const []);
+      mediaItem.add(null);
+      _trackedSongId = null;
+      _hasCountedCurrentPlay = false;
+      _accumulatedPlayDuration = Duration.zero;
+      _playSegmentStartedAt = null;
+      _emitState(const PlayerStateEntity());
+    }
+  }
+
   Future<void> disposeHandler() async {
     for (final sub in _subscriptions) {
       await sub.cancel();

@@ -68,6 +68,10 @@ class PlayerController extends Notifier<PlayerStateEntity> {
   Future<void> cycleRepeatMode() {
     return ref.read(playerRepositoryProvider).cycleRepeatMode();
   }
+
+  Future<void> handleSongDeleted(int songId) {
+    return ref.read(playerRepositoryProvider).handleSongDeleted(songId);
+  }
 }
 
 final playerControllerProvider =

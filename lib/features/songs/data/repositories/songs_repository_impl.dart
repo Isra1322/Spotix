@@ -19,8 +19,20 @@ class SongsRepositoryImpl implements SongsRepository {
   }
 
   @override
-  Future<List<SongEntity>> getAllSongs() async {
-    final models = await _localDataSource.fetchLocalSongs();
+  Future<List<SongEntity>> getAllSongs({
+    bool hideShortAndWhatsappAudio = false,
+  }) async {
+    final models = await _localDataSource.fetchLocalSongs(
+      hideShortAndWhatsappAudio: hideShortAndWhatsappAudio,
+    );
     return models.map(SongMapper.fromPlugin).toList();
+  }
+
+  @override
+  Future<bool> deleteSong(SongEntity song) {
+    return _localDataSource.deleteLocalSong(
+      id: song.id,
+      dataPath: song.dataPath,
+    );
   }
 }

@@ -1,5 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../library/presentation/providers/library_provider.dart';
+import '../../../player/presentation/providers/player_provider.dart';
+import '../../../profile/presentation/providers/profile_provider.dart';
 import '../../data/datasources/songs_local_datasource.dart';
 import '../../data/repositories/songs_repository_impl.dart';
 import '../../domain/entities/song_entity.dart';
@@ -52,7 +55,10 @@ class SongsController extends AsyncNotifier<SongsState> {
       return SongsState(permissionStatus: status, songs: const []);
     }
 
-    final songs = await ref.read(getSongsUseCaseProvider)();
+    final profile = await ref.read(profileControllerProvider.future);
+    final songs = await ref.read(getSongsUseCaseProvider)(
+      hideShortAndWhatsappAudio: profile.hideShortAndWhatsappAudio,
+    );
     return SongsState(permissionStatus: status, songs: songs);
   }
 
@@ -69,12 +75,30 @@ class SongsController extends AsyncNotifier<SongsState> {
     }
 
     state = await AsyncValue.guard(() async {
-      final songs = await ref.read(getSongsUseCaseProvider)();
+      final profile = await ref.read(profileControllerProvider.future);
+      final songs = await ref.read(getSongsUseCaseProvider)(
+        hideShortAndWhatsappAudio: profile.hideShortAndWhatsappAudio,
+      );
       return SongsState(
         permissionStatus: AudioPermissionStatus.granted,
         songs: songs,
       );
     });
+  }
+
+  Future<bool> deleteSongFromDevice(SongEntity song) async {
+    final deleted = await ref.read(songsRepositoryProvider).deleteSong(song);
+    if (!deleted) return false;
+
+    await ref.read(libraryRepositoryProvider).removeSongReferences(song.id);
+    ref.invalidate(favoriteIdsProvider);
+    ref.invalidate(playlistsProvider);
+    ref.invalidate(playlistSongIdsProvider);
+    ref.invalidate(playStatsProvider);
+
+    await ref.read(playerControllerProvider.notifier).handleSongDeleted(song.id);
+    await refreshSongs();
+    return true;
   }
 }
 

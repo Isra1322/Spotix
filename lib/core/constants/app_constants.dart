@@ -15,4 +15,7 @@ class AppConstants {
 
   // Playback stats threshold
   static const Duration playCountThreshold = Duration(seconds: 15);
+
+  // Native channels
+  static const String mediaStoreChannel = 'com.example.spotix/media_store';
 }

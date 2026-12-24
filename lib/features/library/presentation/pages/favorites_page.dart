@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../player/presentation/providers/player_provider.dart';
+import '../../../songs/presentation/widgets/delete_song_dialog.dart';
 import '../../../songs/presentation/widgets/song_tile.dart';
 import '../providers/library_provider.dart';
 import '../widgets/add_to_playlist_sheet.dart';
@@ -88,6 +89,9 @@ class FavoritesPage extends ConsumerWidget {
                   },
                   onAddToPlaylist: () {
                     showAddToPlaylistSheet(context, ref, song);
+                  },
+                  onDeleteFromDevice: () {
+                    confirmAndDeleteSong(context, ref, song);
                   },
                 );
               },

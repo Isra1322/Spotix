@@ -18,4 +18,7 @@ abstract interface class LibraryRepository {
   // Play stats
   Future<void> recordPlay(int songId);
   Future<List<PlayStatEntity>> getTopPlayedStats({int limit = 50});
+
+  // Cleanup
+  Future<void> removeSongReferences(int songId);
 }

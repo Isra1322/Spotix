@@ -1,19 +1,27 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:on_audio_query/on_audio_query.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../domain/repositories/songs_repository.dart';
 
 abstract interface class SongsLocalDataSource {
   Future<AudioPermissionStatus> checkPermissionStatus();
   Future<AudioPermissionStatus> requestPermission();
-  Future<List<SongModel>> fetchLocalSongs();
+  Future<List<SongModel>> fetchLocalSongs({
+    bool hideShortAndWhatsappAudio = false,
+  });
+  Future<bool> deleteLocalSong({required int id, required String dataPath});
 }
 
 class SongsLocalDataSourceImpl implements SongsLocalDataSource {
   SongsLocalDataSourceImpl({OnAudioQuery? audioQuery})
       : _audioQuery = audioQuery ?? OnAudioQuery();
+
+  static const MethodChannel _mediaStoreChannel =
+      MethodChannel(AppConstants.mediaStoreChannel);
 
   final OnAudioQuery _audioQuery;
 
@@ -73,7 +81,9 @@ class SongsLocalDataSourceImpl implements SongsLocalDataSource {
   }
 
   @override
-  Future<List<SongModel>> fetchLocalSongs() async {
+  Future<List<SongModel>> fetchLocalSongs({
+    bool hideShortAndWhatsappAudio = false,
+  }) async {
     final songs = await _audioQuery.querySongs(
       sortType: SongSortType.DATE_ADDED,
       orderType: OrderType.DESC_OR_GREATER,
@@ -82,9 +92,46 @@ class SongsLocalDataSourceImpl implements SongsLocalDataSource {
     );
 
     // Filter out very short notification/ringtone clips (< 5 seconds) or invalid entries
-    return songs
-        .where((s) => (s.isMusic ?? true) && (s.duration ?? 0) >= 5000)
-        .toList();
+    return songs.where((s) {
+      if (!(s.isMusic ?? true)) return false;
+      final durationMs = s.duration ?? 0;
+      if (durationMs < 5000) return false;
+      if (hideShortAndWhatsappAudio) {
+        if (durationMs < 30000) return false;
+        final title = s.title.toUpperCase();
+        final displayName = s.displayNameWOExt.toUpperCase();
+        if (title.startsWith('AUD-') || displayName.startsWith('AUD-')) {
+          return false;
+        }
+      }
+      return true;
+    }).toList();
+  }
+
+  @override
+  Future<bool> deleteLocalSong({
+    required int id,
+    required String dataPath,
+  }) async {
+    if (Platform.isAndroid) {
+      final deleted = await _mediaStoreChannel.invokeMethod<bool>(
+        'deleteAudio',
+        <String, dynamic>{
+          'id': id,
+          'path': dataPath,
+        },
+      );
+      return deleted ?? false;
+    }
+
+    if (dataPath.isNotEmpty) {
+      final file = File(dataPath);
+      if (file.existsSync()) {
+        await file.delete();
+        return true;
+      }
+    }
+    return false;
   }
 
   AudioPermissionStatus _mapStatus(PermissionStatus status) {

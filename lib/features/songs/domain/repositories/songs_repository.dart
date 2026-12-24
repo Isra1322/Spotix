@@ -9,5 +9,8 @@ enum AudioPermissionStatus {
 abstract interface class SongsRepository {
   Future<AudioPermissionStatus> checkPermissionStatus();
   Future<AudioPermissionStatus> requestPermission();
-  Future<List<SongEntity>> getAllSongs();
+  Future<List<SongEntity>> getAllSongs({
+    bool hideShortAndWhatsappAudio = false,
+  });
+  Future<bool> deleteSong(SongEntity song);
 }

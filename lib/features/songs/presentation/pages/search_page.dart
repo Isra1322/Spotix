@@ -6,6 +6,7 @@ import '../../../library/presentation/providers/library_provider.dart';
 import '../../../library/presentation/widgets/add_to_playlist_sheet.dart';
 import '../../../player/presentation/providers/player_provider.dart';
 import '../providers/songs_provider.dart';
+import '../widgets/delete_song_dialog.dart';
 import '../widgets/song_tile.dart';
 
 class SearchPage extends ConsumerStatefulWidget {
@@ -110,6 +111,9 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                         },
                         onAddToPlaylist: () {
                           showAddToPlaylistSheet(context, ref, song);
+                        },
+                        onDeleteFromDevice: () {
+                          confirmAndDeleteSong(context, ref, song);
                         },
                       );
                     },

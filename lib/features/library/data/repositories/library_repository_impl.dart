@@ -50,4 +50,8 @@ class LibraryRepositoryImpl implements LibraryRepository {
   @override
   Future<List<PlayStatEntity>> getTopPlayedStats({int limit = 50}) =>
       _localDataSource.getTopPlayedStats(limit: limit);
+
+  @override
+  Future<void> removeSongReferences(int songId) =>
+      _localDataSource.removeSongReferences(songId);
 }

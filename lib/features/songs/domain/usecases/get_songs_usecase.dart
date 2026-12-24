@@ -6,5 +6,9 @@ class GetSongsUseCase {
 
   final SongsRepository _repository;
 
-  Future<List<SongEntity>> call() => _repository.getAllSongs();
+  Future<List<SongEntity>> call({bool hideShortAndWhatsappAudio = false}) {
+    return _repository.getAllSongs(
+      hideShortAndWhatsappAudio: hideShortAndWhatsappAudio,
+    );
+  }
 }

@@ -49,5 +49,9 @@ class PlayerRepositoryImpl implements PlayerRepository {
   Future<void> cycleRepeatMode() => _audioHandler.cycleRepeatMode();
 
   @override
+  Future<void> handleSongDeleted(int songId) =>
+      _audioHandler.handleSongDeleted(songId);
+
+  @override
   Future<void> dispose() => _audioHandler.disposeHandler();
 }

@@ -15,6 +15,7 @@ class SongTile extends StatelessWidget {
     this.onToggleFavorite,
     this.onAddToPlaylist,
     this.onRemoveFromPlaylist,
+    this.onDeleteFromDevice,
     this.subtitleSuffix,
   });
 
@@ -25,6 +26,7 @@ class SongTile extends StatelessWidget {
   final VoidCallback? onToggleFavorite;
   final VoidCallback? onAddToPlaylist;
   final VoidCallback? onRemoveFromPlaylist;
+  final VoidCallback? onDeleteFromDevice;
   final String? subtitleSuffix;
 
   @override
@@ -69,7 +71,9 @@ class SongTile extends StatelessWidget {
               onPressed: onToggleFavorite,
               tooltip: isFavorite ? 'Quitar de favoritos' : 'Añadir a favoritos',
             ),
-          if (onAddToPlaylist != null || onRemoveFromPlaylist != null)
+          if (onAddToPlaylist != null ||
+              onRemoveFromPlaylist != null ||
+              onDeleteFromDevice != null)
             PopupMenuButton<String>(
               icon: const Icon(
                 Icons.more_vert_rounded,
@@ -80,6 +84,7 @@ class SongTile extends StatelessWidget {
               onSelected: (value) {
                 if (value == 'add_playlist') onAddToPlaylist?.call();
                 if (value == 'remove_playlist') onRemoveFromPlaylist?.call();
+                if (value == 'delete_device') onDeleteFromDevice?.call();
               },
               itemBuilder: (context) => [
                 if (onAddToPlaylist != null)
@@ -101,6 +106,24 @@ class SongTile extends StatelessWidget {
                         Icon(Icons.remove_circle_outline_rounded, size: 20),
                         SizedBox(width: 12),
                         Text('Quitar de la playlist'),
+                      ],
+                    ),
+                  ),
+                if (onDeleteFromDevice != null)
+                  const PopupMenuItem(
+                    value: 'delete_device',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.delete_outline_rounded,
+                          size: 20,
+                          color: AppColors.error,
+                        ),
+                        SizedBox(width: 12),
+                        Text(
+                          'Eliminar del dispositivo',
+                          style: TextStyle(color: AppColors.error),
+                        ),
                       ],
                     ),
                   ),

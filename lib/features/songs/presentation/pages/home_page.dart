@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,17 +10,22 @@ import '../../../library/presentation/pages/most_played_page.dart';
 import '../../../library/presentation/providers/library_provider.dart';
 import '../../../library/presentation/widgets/add_to_playlist_sheet.dart';
 import '../../../player/presentation/providers/player_provider.dart';
+import '../../../profile/presentation/pages/profile_settings_page.dart';
+import '../../../profile/presentation/providers/profile_provider.dart';
 import '../providers/songs_provider.dart';
+import '../widgets/delete_song_dialog.dart';
 import '../widgets/song_tile.dart';
 
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
 
-  String _greeting() {
+  String _greeting(String? userName) {
     final hour = DateTime.now().hour;
-    if (hour < 12) return 'Buenos días';
-    if (hour < 19) return 'Buenas tardes';
-    return 'Buenas noches';
+    final base = hour < 12
+        ? 'Buenos días'
+        : (hour < 19 ? 'Buenas tardes' : 'Buenas noches');
+    final trimmed = userName?.trim() ?? '';
+    return trimmed.isEmpty ? base : '$base, $trimmed';
   }
 
   @override
@@ -30,6 +37,10 @@ class HomePage extends ConsumerWidget {
     final mostPlayed = ref.watch(mostPlayedSongsProvider);
     final currentSongId =
         ref.watch(playerControllerProvider).currentSong?.id;
+    final profile = ref.watch(profileControllerProvider).value;
+    final avatarPath = profile?.avatarPath;
+    final hasAvatar =
+        avatarPath != null && File(avatarPath).existsSync();
 
     return RefreshIndicator(
       color: AppColors.primary,
@@ -40,7 +51,7 @@ class HomePage extends ConsumerWidget {
           SliverAppBar(
             floating: true,
             backgroundColor: AppColors.background,
-            title: Text(_greeting()),
+            title: Text(_greeting(profile?.name)),
             actions: [
               IconButton(
                 icon: const Icon(Icons.refresh_rounded),
@@ -48,6 +59,35 @@ class HomePage extends ConsumerWidget {
                 onPressed: () {
                   ref.read(songsControllerProvider.notifier).refreshSongs();
                 },
+              ),
+              Padding(
+                padding: const EdgeInsets.only(right: 12, left: 4),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ProfileSettingsPage(),
+                      ),
+                    );
+                  },
+                  child: Tooltip(
+                    message: 'Perfil',
+                    child: CircleAvatar(
+                      radius: 17,
+                      backgroundColor: AppColors.surfaceElevated,
+                      backgroundImage:
+                          hasAvatar ? FileImage(File(avatarPath)) : null,
+                      child: !hasAvatar
+                          ? const Icon(
+                              Icons.person_rounded,
+                              size: 20,
+                              color: AppColors.textPrimary,
+                            )
+                          : null,
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
@@ -230,6 +270,9 @@ class HomePage extends ConsumerWidget {
                   },
                   onAddToPlaylist: () {
                     showAddToPlaylistSheet(context, ref, song);
+                  },
+                  onDeleteFromDevice: () {
+                    confirmAndDeleteSong(context, ref, song);
                   },
                 );
               },

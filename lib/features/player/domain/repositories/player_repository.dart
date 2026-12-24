@@ -14,5 +14,6 @@ abstract interface class PlayerRepository {
   Future<void> skipToPrevious();
   Future<void> toggleShuffle();
   Future<void> cycleRepeatMode();
+  Future<void> handleSongDeleted(int songId);
   Future<void> dispose();
 }

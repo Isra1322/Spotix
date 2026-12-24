@@ -17,6 +17,7 @@ abstract interface class LibraryLocalDataSource {
   Future<void> removeSongFromPlaylist(int playlistId, int songId);
   Future<void> recordPlay(int songId);
   Future<List<PlayStatEntity>> getTopPlayedStats({int limit = 50});
+  Future<void> removeSongReferences(int songId);
 }
 
 class LibraryLocalDataSourceImpl implements LibraryLocalDataSource {
@@ -196,5 +197,27 @@ class LibraryLocalDataSourceImpl implements LibraryLocalDataSource {
             DateTime.fromMillisecondsSinceEpoch(row['last_played_at'] as int),
       );
     }).toList();
+  }
+
+  @override
+  Future<void> removeSongReferences(int songId) async {
+    final db = await _db;
+    await db.transaction((txn) async {
+      await txn.delete(
+        AppConstants.tableFavorites,
+        where: 'song_id = ?',
+        whereArgs: [songId],
+      );
+      await txn.delete(
+        AppConstants.tablePlaylistSongs,
+        where: 'song_id = ?',
+        whereArgs: [songId],
+      );
+      await txn.delete(
+        AppConstants.tablePlayStats,
+        where: 'song_id = ?',
+        whereArgs: [songId],
+      );
+    });
   }
 }
