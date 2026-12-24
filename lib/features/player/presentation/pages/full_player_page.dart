@@ -1,0 +1,368 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/duration_formatter.dart';
+import '../../../../core/widgets/song_artwork.dart';
+import '../../../library/presentation/providers/library_provider.dart';
+import '../../../library/presentation/widgets/add_to_playlist_sheet.dart';
+import '../../domain/entities/player_state_entity.dart';
+import '../providers/player_provider.dart';
+
+class FullPlayerPage extends ConsumerStatefulWidget {
+  const FullPlayerPage({super.key});
+
+  static Future<void> open(BuildContext context) {
+    return Navigator.of(context, rootNavigator: true).push(
+      PageRouteBuilder<void>(
+        pageBuilder: (_, _, _) => const FullPlayerPage(),
+        transitionsBuilder: (_, animation, _, child) {
+          final slide = Tween<Offset>(
+            begin: const Offset(0, 1),
+            end: Offset.zero,
+          ).animate(CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          ));
+          return SlideTransition(position: slide, child: child);
+        },
+      ),
+    );
+  }
+
+  @override
+  ConsumerState<FullPlayerPage> createState() => _FullPlayerPageState();
+}
+
+class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
+  double? _dragValueMs;
+
+  @override
+  Widget build(BuildContext context) {
+    final playerState = ref.watch(playerControllerProvider);
+    final song = playerState.currentSong;
+
+    if (song == null) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(backgroundColor: Colors.transparent),
+        body: const Center(
+          child: Text('No hay ninguna canción en reproducción'),
+        ),
+      );
+    }
+
+    final favoriteIds = ref.watch(favoriteIdsProvider).value ?? const <int>{};
+    final isFavorite = favoriteIds.contains(song.id);
+
+    final totalMs = playerState.duration.inMilliseconds.toDouble();
+    final maxMs = totalMs > 0 ? totalMs : 1.0;
+    final currentMs = (_dragValueMs ??
+            playerState.position.inMilliseconds.toDouble())
+        .clamp(0.0, maxMs);
+
+    final topGradientColor = Color.lerp(
+      playerState.dominantColor,
+      Colors.black,
+      0.15,
+    )!;
+
+    return Scaffold(
+      body: AnimatedContainer(
+        duration: const Duration(milliseconds: 450),
+        curve: Curves.easeInOut,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: const [0.0, 0.55, 1.0],
+            colors: [
+              topGradientColor,
+              AppColors.background.withValues(alpha: 0.92),
+              AppColors.background,
+            ],
+          ),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+            child: Column(
+              children: [
+                // Top bar
+                Row(
+                  children: [
+                    IconButton(
+                      icon: const Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 32,
+                        color: AppColors.textPrimary,
+                      ),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                    Expanded(
+                      child: Column(
+                        children: [
+                          const Text(
+                            'REPRODUCIENDO DESDE TU DISPOSITIVO',
+                            style: TextStyle(
+                              fontSize: 10,
+                              letterSpacing: 1.1,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            song.album,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(
+                        Icons.playlist_add_rounded,
+                        color: AppColors.textPrimary,
+                      ),
+                      onPressed: () =>
+                          showAddToPlaylistSheet(context, ref, song),
+                      tooltip: 'Añadir a playlist',
+                    ),
+                  ],
+                ),
+
+                const Spacer(),
+
+                // Album artwork
+                Hero(
+                  tag: 'player_artwork_${song.id}',
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.45),
+                          blurRadius: 28,
+                          offset: const Offset(0, 14),
+                        ),
+                      ],
+                    ),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final artSize = constraints.maxWidth.clamp(220.0, 340.0);
+                        return SongArtwork(
+                          songId: song.id,
+                          size: artSize,
+                          borderRadius: 12,
+                          artworkQuality: 600,
+                        );
+                      },
+                    ),
+                  ),
+                ),
+
+                const Spacer(),
+
+                // Title, artist, favorite
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            song.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            song.artist,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: Icon(
+                        isFavorite
+                            ? Icons.favorite_rounded
+                            : Icons.favorite_border_rounded,
+                        color: isFavorite
+                            ? AppColors.primary
+                            : AppColors.textPrimary,
+                        size: 28,
+                      ),
+                      onPressed: () {
+                        ref
+                            .read(favoriteIdsProvider.notifier)
+                            .toggleFavorite(song.id);
+                      },
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 16),
+
+                // Progress slider
+                SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    trackHeight: 3.5,
+                    thumbShape: const RoundSliderThumbShape(
+                      enabledThumbRadius: 6,
+                    ),
+                    overlayShape: const RoundSliderOverlayShape(
+                      overlayRadius: 14,
+                    ),
+                    activeTrackColor: AppColors.textPrimary,
+                    inactiveTrackColor: Colors.white24,
+                    thumbColor: AppColors.textPrimary,
+                  ),
+                  child: Slider(
+                    min: 0,
+                    max: maxMs,
+                    value: currentMs,
+                    onChanged: (value) {
+                      setState(() => _dragValueMs = value);
+                    },
+                    onChangeEnd: (value) async {
+                      setState(() => _dragValueMs = null);
+                      await ref
+                          .read(playerControllerProvider.notifier)
+                          .seek(Duration(milliseconds: value.round()));
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        DurationFormatter.formatMilliseconds(currentMs.round()),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      Text(
+                        DurationFormatter.formatMilliseconds(totalMs.round()),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 16),
+
+                // Playback controls
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    IconButton(
+                      icon: Icon(
+                        Icons.shuffle_rounded,
+                        color: playerState.isShuffleEnabled
+                            ? AppColors.primary
+                            : AppColors.textSecondary,
+                        size: 26,
+                      ),
+                      onPressed: () {
+                        ref
+                            .read(playerControllerProvider.notifier)
+                            .toggleShuffle();
+                      },
+                    ),
+                    IconButton(
+                      icon: const Icon(
+                        Icons.skip_previous_rounded,
+                        color: AppColors.textPrimary,
+                        size: 38,
+                      ),
+                      onPressed: () {
+                        ref
+                            .read(playerControllerProvider.notifier)
+                            .skipToPrevious();
+                      },
+                    ),
+                    GestureDetector(
+                      onTap: () {
+                        ref
+                            .read(playerControllerProvider.notifier)
+                            .togglePlayPause();
+                      },
+                      child: Container(
+                        width: 68,
+                        height: 68,
+                        decoration: const BoxDecoration(
+                          color: AppColors.textPrimary,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          playerState.isPlaying
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                          color: Colors.black,
+                          size: 38,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(
+                        Icons.skip_next_rounded,
+                        color: AppColors.textPrimary,
+                        size: 38,
+                      ),
+                      onPressed: () {
+                        ref
+                            .read(playerControllerProvider.notifier)
+                            .skipToNext();
+                      },
+                    ),
+                    IconButton(
+                      icon: Icon(
+                        playerState.repeatMode == RepeatModeOption.one
+                            ? Icons.repeat_one_rounded
+                            : Icons.repeat_rounded,
+                        color: playerState.repeatMode == RepeatModeOption.off
+                            ? AppColors.textSecondary
+                            : AppColors.primary,
+                        size: 26,
+                      ),
+                      onPressed: () {
+                        ref
+                            .read(playerControllerProvider.notifier)
+                            .cycleRepeatMode();
+                      },
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 24),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

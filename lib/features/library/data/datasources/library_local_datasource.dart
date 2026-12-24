@@ -1,0 +1,200 @@
+import 'package:sqflite/sqflite.dart';
+
+import '../../../../core/constants/app_constants.dart';
+import '../../../../core/database/database_helper.dart';
+import '../../domain/entities/play_stat_entity.dart';
+import '../../domain/entities/playlist_entity.dart';
+
+abstract interface class LibraryLocalDataSource {
+  Future<Set<int>> getFavoriteSongIds();
+  Future<bool> toggleFavorite(int songId);
+  Future<List<PlaylistEntity>> getPlaylists();
+  Future<PlaylistEntity> createPlaylist(String name);
+  Future<void> renamePlaylist(int playlistId, String newName);
+  Future<void> deletePlaylist(int playlistId);
+  Future<List<int>> getPlaylistSongIds(int playlistId);
+  Future<void> addSongToPlaylist(int playlistId, int songId);
+  Future<void> removeSongFromPlaylist(int playlistId, int songId);
+  Future<void> recordPlay(int songId);
+  Future<List<PlayStatEntity>> getTopPlayedStats({int limit = 50});
+}
+
+class LibraryLocalDataSourceImpl implements LibraryLocalDataSource {
+  LibraryLocalDataSourceImpl({DatabaseHelper? databaseHelper})
+      : _databaseHelper = databaseHelper ?? DatabaseHelper.instance;
+
+  final DatabaseHelper _databaseHelper;
+
+  Future<Database> get _db => _databaseHelper.database;
+
+  @override
+  Future<Set<int>> getFavoriteSongIds() async {
+    final db = await _db;
+    final rows = await db.query(
+      AppConstants.tableFavorites,
+      columns: ['song_id'],
+      orderBy: 'created_at DESC',
+    );
+    return rows.map((row) => row['song_id'] as int).toSet();
+  }
+
+  @override
+  Future<bool> toggleFavorite(int songId) async {
+    final db = await _db;
+    final existing = await db.query(
+      AppConstants.tableFavorites,
+      where: 'song_id = ?',
+      whereArgs: [songId],
+      limit: 1,
+    );
+
+    if (existing.isNotEmpty) {
+      await db.delete(
+        AppConstants.tableFavorites,
+        where: 'song_id = ?',
+        whereArgs: [songId],
+      );
+      return false;
+    }
+
+    await db.insert(
+      AppConstants.tableFavorites,
+      {
+        'song_id': songId,
+        'created_at': DateTime.now().millisecondsSinceEpoch,
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    return true;
+  }
+
+  @override
+  Future<List<PlaylistEntity>> getPlaylists() async {
+    final db = await _db;
+    final rows = await db.rawQuery('''
+      SELECT p.id, p.name, p.created_at, COUNT(ps.song_id) AS song_count
+      FROM ${AppConstants.tablePlaylists} p
+      LEFT JOIN ${AppConstants.tablePlaylistSongs} ps
+        ON p.id = ps.playlist_id
+      GROUP BY p.id
+      ORDER BY p.created_at DESC
+    ''');
+
+    return rows.map((row) {
+      return PlaylistEntity(
+        id: row['id'] as int,
+        name: row['name'] as String,
+        createdAt: DateTime.fromMillisecondsSinceEpoch(row['created_at'] as int),
+        songCount: (row['song_count'] as int?) ?? 0,
+      );
+    }).toList();
+  }
+
+  @override
+  Future<PlaylistEntity> createPlaylist(String name) async {
+    final db = await _db;
+    final now = DateTime.now();
+    final trimmed = name.trim();
+    final id = await db.insert(AppConstants.tablePlaylists, {
+      'name': trimmed,
+      'created_at': now.millisecondsSinceEpoch,
+    });
+
+    return PlaylistEntity(
+      id: id,
+      name: trimmed,
+      createdAt: now,
+      songCount: 0,
+    );
+  }
+
+  @override
+  Future<void> renamePlaylist(int playlistId, String newName) async {
+    final db = await _db;
+    await db.update(
+      AppConstants.tablePlaylists,
+      {'name': newName.trim()},
+      where: 'id = ?',
+      whereArgs: [playlistId],
+    );
+  }
+
+  @override
+  Future<void> deletePlaylist(int playlistId) async {
+    final db = await _db;
+    await db.delete(
+      AppConstants.tablePlaylists,
+      where: 'id = ?',
+      whereArgs: [playlistId],
+    );
+  }
+
+  @override
+  Future<List<int>> getPlaylistSongIds(int playlistId) async {
+    final db = await _db;
+    final rows = await db.query(
+      AppConstants.tablePlaylistSongs,
+      columns: ['song_id'],
+      where: 'playlist_id = ?',
+      whereArgs: [playlistId],
+      orderBy: 'added_at ASC',
+    );
+    return rows.map((row) => row['song_id'] as int).toList();
+  }
+
+  @override
+  Future<void> addSongToPlaylist(int playlistId, int songId) async {
+    final db = await _db;
+    await db.insert(
+      AppConstants.tablePlaylistSongs,
+      {
+        'playlist_id': playlistId,
+        'song_id': songId,
+        'added_at': DateTime.now().millisecondsSinceEpoch,
+      },
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
+  }
+
+  @override
+  Future<void> removeSongFromPlaylist(int playlistId, int songId) async {
+    final db = await _db;
+    await db.delete(
+      AppConstants.tablePlaylistSongs,
+      where: 'playlist_id = ? AND song_id = ?',
+      whereArgs: [playlistId, songId],
+    );
+  }
+
+  @override
+  Future<void> recordPlay(int songId) async {
+    final db = await _db;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await db.rawInsert('''
+      INSERT INTO ${AppConstants.tablePlayStats} (song_id, play_count, last_played_at)
+      VALUES (?, 1, ?)
+      ON CONFLICT(song_id) DO UPDATE SET
+        play_count = play_count + 1,
+        last_played_at = excluded.last_played_at
+    ''', [songId, now]);
+  }
+
+  @override
+  Future<List<PlayStatEntity>> getTopPlayedStats({int limit = 50}) async {
+    final db = await _db;
+    final rows = await db.query(
+      AppConstants.tablePlayStats,
+      orderBy: 'play_count DESC, last_played_at DESC',
+      limit: limit,
+    );
+
+    return rows.map((row) {
+      return PlayStatEntity(
+        songId: row['song_id'] as int,
+        playCount: row['play_count'] as int,
+        lastPlayedAt:
+            DateTime.fromMillisecondsSinceEpoch(row['last_played_at'] as int),
+      );
+    }).toList();
+  }
+}

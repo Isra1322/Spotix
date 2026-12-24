@@ -1,0 +1,51 @@
+import 'package:audio_service/audio_service.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'core/constants/app_constants.dart';
+import 'core/theme/app_theme.dart';
+import 'core/widgets/main_shell_page.dart';
+import 'features/player/data/datasources/spotix_audio_handler.dart';
+import 'features/player/presentation/providers/player_provider.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  SpotixAudioHandler audioHandler;
+  try {
+    audioHandler = await AudioService.init<SpotixAudioHandler>(
+      builder: () => SpotixAudioHandler(),
+      config: const AudioServiceConfig(
+        androidNotificationChannelId: 'com.example.spotix.channel.audio',
+        androidNotificationChannelName: 'Spotix Playback',
+        androidNotificationOngoing: true,
+        androidStopForegroundOnPause: true,
+      ),
+    );
+  } catch (_) {
+    audioHandler = SpotixAudioHandler();
+  }
+
+  runApp(
+    ProviderScope(
+      overrides: [
+        audioHandlerProvider.overrideWithValue(audioHandler),
+      ],
+      child: const SpotixApp(),
+    ),
+  );
+}
+
+class SpotixApp extends StatelessWidget {
+  const SpotixApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: AppConstants.appName,
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.darkTheme,
+      home: const MainShellPage(),
+    );
+  }
+}
