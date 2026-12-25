@@ -19,6 +19,7 @@ class PlayerStateEntity {
     this.isShuffleEnabled = false,
     this.repeatMode = RepeatModeOption.off,
     this.dominantColor = const Color(0xFF282828),
+    this.sourcePlaylistId,
   });
 
   final List<SongEntity> queue;
@@ -29,6 +30,7 @@ class PlayerStateEntity {
   final bool isShuffleEnabled;
   final RepeatModeOption repeatMode;
   final Color dominantColor;
+  final int? sourcePlaylistId;
 
   SongEntity? get currentSong {
     if (currentIndex < 0 || currentIndex >= queue.length) return null;
@@ -46,6 +48,8 @@ class PlayerStateEntity {
     bool? isShuffleEnabled,
     RepeatModeOption? repeatMode,
     Color? dominantColor,
+    int? sourcePlaylistId,
+    bool clearSourcePlaylist = false,
   }) {
     return PlayerStateEntity(
       queue: queue ?? this.queue,
@@ -56,6 +60,9 @@ class PlayerStateEntity {
       isShuffleEnabled: isShuffleEnabled ?? this.isShuffleEnabled,
       repeatMode: repeatMode ?? this.repeatMode,
       dominantColor: dominantColor ?? this.dominantColor,
+      sourcePlaylistId: clearSourcePlaylist
+          ? null
+          : (sourcePlaylistId ?? this.sourcePlaylistId),
     );
   }
 }

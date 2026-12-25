@@ -15,8 +15,16 @@ class PlayerRepositoryImpl implements PlayerRepository {
   PlayerStateEntity get currentState => _audioHandler.currentPlayerState;
 
   @override
-  Future<void> setQueueAndPlay(List<SongEntity> songs, int initialIndex) {
-    return _audioHandler.setQueueAndPlay(songs, initialIndex);
+  Future<void> setQueueAndPlay(
+    List<SongEntity> songs,
+    int initialIndex, {
+    int? sourcePlaylistId,
+  }) {
+    return _audioHandler.setQueueAndPlay(
+      songs,
+      initialIndex,
+      sourcePlaylistId: sourcePlaylistId,
+    );
   }
 
   @override

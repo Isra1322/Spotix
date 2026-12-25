@@ -5,9 +5,9 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/duration_formatter.dart';
 import '../../../../core/widgets/song_artwork.dart';
 import '../../../library/presentation/providers/library_provider.dart';
-import '../../../library/presentation/widgets/add_to_playlist_sheet.dart';
 import '../../domain/entities/player_state_entity.dart';
 import '../providers/player_provider.dart';
+import '../widgets/song_options_sheet.dart';
 
 class FullPlayerPage extends ConsumerStatefulWidget {
   const FullPlayerPage({super.key});
@@ -127,12 +127,16 @@ class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
                     ),
                     IconButton(
                       icon: const Icon(
-                        Icons.playlist_add_rounded,
+                        Icons.more_vert,
                         color: AppColors.textPrimary,
                       ),
-                      onPressed: () =>
-                          showAddToPlaylistSheet(context, ref, song),
-                      tooltip: 'Añadir a playlist',
+                      onPressed: () => showSongOptionsSheet(
+                        context,
+                        ref,
+                        song,
+                        playlistId: playerState.sourcePlaylistId,
+                      ),
+                      tooltip: 'Más opciones',
                     ),
                   ],
                 ),

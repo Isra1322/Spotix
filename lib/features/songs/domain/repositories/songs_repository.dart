@@ -13,4 +13,5 @@ abstract interface class SongsRepository {
     bool hideShortAndWhatsappAudio = false,
   });
   Future<bool> deleteSong(SongEntity song);
+  Future<bool> shareSongToApp(SongEntity song, String packageName);
 }

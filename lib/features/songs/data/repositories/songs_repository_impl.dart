@@ -35,4 +35,13 @@ class SongsRepositoryImpl implements SongsRepository {
       dataPath: song.dataPath,
     );
   }
+
+  @override
+  Future<bool> shareSongToApp(SongEntity song, String packageName) {
+    return _localDataSource.shareLocalSongToPackage(
+      id: song.id,
+      packageName: packageName,
+      text: '${song.title} - ${song.artist}',
+    );
+  }
 }

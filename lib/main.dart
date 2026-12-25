@@ -18,6 +18,7 @@ Future<void> main() async {
       config: const AudioServiceConfig(
         androidNotificationChannelId: 'com.example.spotix.channel.audio',
         androidNotificationChannelName: 'Spotix Playback',
+        androidNotificationIcon: 'drawable/ic_stat_spotix',
         androidNotificationOngoing: true,
         androidStopForegroundOnPause: true,
       ),

@@ -5,7 +5,11 @@ abstract interface class PlayerRepository {
   Stream<PlayerStateEntity> get stateStream;
   PlayerStateEntity get currentState;
 
-  Future<void> setQueueAndPlay(List<SongEntity> songs, int initialIndex);
+  Future<void> setQueueAndPlay(
+    List<SongEntity> songs,
+    int initialIndex, {
+    int? sourcePlaylistId,
+  });
   Future<void> play();
   Future<void> pause();
   Future<void> togglePlayPause();

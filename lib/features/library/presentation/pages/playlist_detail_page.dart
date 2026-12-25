@@ -41,7 +41,9 @@ class PlaylistDetailPage extends ConsumerWidget {
               ),
               tooltip: 'Reproducir todo',
               onPressed: () {
-                ref.read(playerControllerProvider.notifier).playQueue(songs, 0);
+                ref
+                    .read(playerControllerProvider.notifier)
+                    .playQueue(songs, 0, sourcePlaylistId: playlistId);
               },
             ),
         ],
@@ -95,7 +97,7 @@ class PlaylistDetailPage extends ConsumerWidget {
                   onTap: () {
                     ref
                         .read(playerControllerProvider.notifier)
-                        .playQueue(songs, index);
+                        .playQueue(songs, index, sourcePlaylistId: playlistId);
                   },
                   onToggleFavorite: () {
                     ref

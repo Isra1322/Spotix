@@ -20,6 +20,21 @@ final playerRepositoryProvider = Provider<PlayerRepository>((ref) {
   handler.onSongPlayCounted = (songId) async {
     await ref.read(playStatsProvider.notifier).recordPlay(songId);
   };
+  handler.onToggleFavoriteRequested = (songId) {
+    return ref.read(favoriteIdsProvider.notifier).toggleFavorite(songId);
+  };
+
+  final initialFavorites = ref.read(favoriteIdsProvider).value;
+  if (initialFavorites != null) {
+    handler.updateFavoriteIds(initialFavorites);
+  }
+  ref.listen<AsyncValue<Set<int>>>(favoriteIdsProvider, (_, next) {
+    final ids = next.value;
+    if (ids != null) {
+      handler.updateFavoriteIds(ids);
+    }
+  });
+
   return PlayerRepositoryImpl(handler);
 });
 
@@ -39,10 +54,16 @@ class PlayerController extends Notifier<PlayerStateEntity> {
     return repo.currentState;
   }
 
-  Future<void> playQueue(List<SongEntity> songs, int initialIndex) {
-    return ref
-        .read(playerRepositoryProvider)
-        .setQueueAndPlay(songs, initialIndex);
+  Future<void> playQueue(
+    List<SongEntity> songs,
+    int initialIndex, {
+    int? sourcePlaylistId,
+  }) {
+    return ref.read(playerRepositoryProvider).setQueueAndPlay(
+          songs,
+          initialIndex,
+          sourcePlaylistId: sourcePlaylistId,
+        );
   }
 
   Future<void> togglePlayPause() {

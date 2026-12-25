@@ -14,6 +14,11 @@ abstract interface class SongsLocalDataSource {
     bool hideShortAndWhatsappAudio = false,
   });
   Future<bool> deleteLocalSong({required int id, required String dataPath});
+  Future<bool> shareLocalSongToPackage({
+    required int id,
+    required String packageName,
+    String? text,
+  });
 }
 
 class SongsLocalDataSourceImpl implements SongsLocalDataSource {
@@ -22,6 +27,8 @@ class SongsLocalDataSourceImpl implements SongsLocalDataSource {
 
   static const MethodChannel _mediaStoreChannel =
       MethodChannel(AppConstants.mediaStoreChannel);
+  static const MethodChannel _shareChannel =
+      MethodChannel(AppConstants.shareChannel);
 
   final OnAudioQuery _audioQuery;
 
@@ -132,6 +139,24 @@ class SongsLocalDataSourceImpl implements SongsLocalDataSource {
       }
     }
     return false;
+  }
+
+  @override
+  Future<bool> shareLocalSongToPackage({
+    required int id,
+    required String packageName,
+    String? text,
+  }) async {
+    if (!Platform.isAndroid) return false;
+    final launched = await _shareChannel.invokeMethod<bool>(
+      'shareAudioToPackage',
+      <String, dynamic>{
+        'id': id,
+        'packageName': packageName,
+        'text': text,
+      },
+    );
+    return launched ?? false;
   }
 
   AudioPermissionStatus _mapStatus(PermissionStatus status) {

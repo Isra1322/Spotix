@@ -1,11 +1,15 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:audio_service/audio_service.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:on_audio_query/on_audio_query.dart';
 import 'package:palette_generator/palette_generator.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -13,6 +17,7 @@ import '../../../songs/domain/entities/song_entity.dart';
 import '../../domain/entities/player_state_entity.dart';
 
 typedef OnSongPlayCounted = Future<void> Function(int songId);
+typedef OnToggleFavoriteRequested = Future<bool> Function(int songId);
 
 /// Background audio handler integrating `just_audio` with `audio_service`
 /// for notification/lock-screen controls, dynamic artwork palette extraction,
@@ -27,13 +32,21 @@ class SpotixAudioHandler extends BaseAudioHandler
     _initListeners();
   }
 
+  static const String actionToggleFavorite = 'toggle_favorite';
+  static const String actionCycleRepeat = 'cycle_repeat';
+
   final AudioPlayer _player;
   final OnAudioQuery _audioQuery;
 
   OnSongPlayCounted? onSongPlayCounted;
+  OnToggleFavoriteRequested? onToggleFavoriteRequested;
 
   final _stateController = StreamController<PlayerStateEntity>.broadcast();
   PlayerStateEntity _state = const PlayerStateEntity();
+
+  final Map<int, Uri> _artworkUriCache = {};
+  Uri? _fallbackArtworkUri;
+  Set<int> _favoriteIds = const {};
 
   int? _trackedSongId;
   bool _hasCountedCurrentPlay = false;
@@ -105,6 +118,7 @@ class SpotixAudioHandler extends BaseAudioHandler
           LoopMode.one => RepeatModeOption.one,
         };
         _emitState(_state.copyWith(repeatMode: mapped));
+        _reBroadcastCurrentState();
       }),
     );
   }
@@ -151,7 +165,8 @@ class SpotixAudioHandler extends BaseAudioHandler
       _playSegmentStartedAt = _player.playing ? DateTime.now() : null;
     }
 
-    final item = _songToMediaItem(song);
+    final cachedArtUri = _artworkUriCache[song.id] ?? _fallbackArtworkUri;
+    final item = _songToMediaItem(song, artUri: cachedArtUri);
     mediaItem.add(item);
 
     _emitState(
@@ -161,24 +176,112 @@ class SpotixAudioHandler extends BaseAudioHandler
         position: Duration.zero,
       ),
     );
+    _reBroadcastCurrentState();
 
-    await _updateDominantColor(song.id);
+    unawaited(_resolveArtworkAndPalette(song));
   }
 
-  Future<void> _updateDominantColor(int songId) async {
+  Future<void> _resolveArtworkAndPalette(SongEntity song) async {
     try {
       final Uint8List? bytes = await _audioQuery.queryArtwork(
-        songId,
+        song.id,
         ArtworkType.AUDIO,
         format: ArtworkFormat.JPEG,
-        size: 180,
+        size: 512,
       );
 
-      if (bytes == null || bytes.isEmpty) {
-        _emitState(_state.copyWith(dominantColor: AppColors.surfaceElevated));
-        return;
+      final Uri resolvedUri;
+      if (bytes != null && bytes.isNotEmpty) {
+        resolvedUri = await _cacheSongArtwork(song.id, bytes);
+        unawaited(_extractDominantColor(song.id, bytes));
+      } else {
+        resolvedUri = await _getOrCreateFallbackArtworkUri();
+        if (_state.currentSong?.id == song.id) {
+          _emitState(_state.copyWith(dominantColor: AppColors.surfaceElevated));
+        }
       }
 
+      _artworkUriCache[song.id] = resolvedUri;
+
+      if (_state.currentSong?.id == song.id) {
+        mediaItem.add(_songToMediaItem(song, artUri: resolvedUri));
+      }
+    } catch (_) {
+      final fallback = await _getOrCreateFallbackArtworkUri();
+      _artworkUriCache[song.id] = fallback;
+      if (_state.currentSong?.id == song.id) {
+        mediaItem.add(_songToMediaItem(song, artUri: fallback));
+        _emitState(_state.copyWith(dominantColor: AppColors.surfaceElevated));
+      }
+    }
+  }
+
+  Future<Uri> _cacheSongArtwork(int songId, Uint8List bytes) async {
+    final existing = _artworkUriCache[songId];
+    if (existing != null && File.fromUri(existing).existsSync()) {
+      return existing;
+    }
+
+    final dir = await _getArtworkCacheDir();
+    final file = File(p.join(dir.path, 'artwork_$songId.jpg'));
+    await file.writeAsBytes(bytes, flush: true);
+    return Uri.file(file.path);
+  }
+
+  Future<Uri> _getOrCreateFallbackArtworkUri() async {
+    final cached = _fallbackArtworkUri;
+    if (cached != null && File.fromUri(cached).existsSync()) {
+      return cached;
+    }
+
+    final dir = await _getArtworkCacheDir();
+    final file = File(p.join(dir.path, 'artwork_fallback.png'));
+    if (!file.existsSync()) {
+      final bytes = await _generateFallbackArtworkBytes();
+      await file.writeAsBytes(bytes, flush: true);
+    }
+
+    final uri = Uri.file(file.path);
+    _fallbackArtworkUri = uri;
+    return uri;
+  }
+
+  Future<Directory> _getArtworkCacheDir() async {
+    final tempDir = await getTemporaryDirectory();
+    final dir = Directory(p.join(tempDir.path, 'spotix_artworks'));
+    if (!dir.existsSync()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
+  Future<Uint8List> _generateFallbackArtworkBytes() async {
+    const double size = 320;
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder);
+
+    final bgPaint = ui.Paint()
+      ..shader = ui.Gradient.linear(
+        const ui.Offset(0, 0),
+        const ui.Offset(size, size),
+        const [Color(0xFF282828), Color(0xFF121212)],
+      );
+    canvas.drawRect(const ui.Rect.fromLTWH(0, 0, size, size), bgPaint);
+
+    // Subtle music note glyph in the center
+    final notePaint = ui.Paint()..color = const Color(0xFFB3B3B3);
+    canvas.drawCircle(const ui.Offset(128, 212), 26, notePaint);
+    canvas.drawRect(const ui.Rect.fromLTWH(144, 102, 10, 110), notePaint);
+    canvas.drawRect(const ui.Rect.fromLTWH(144, 102, 58, 20), notePaint);
+
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(size.toInt(), size.toInt());
+    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+    return byteData!.buffer.asUint8List();
+  }
+
+  Future<void> _extractDominantColor(int songId, Uint8List bytes) async {
+    try {
       final palette = await PaletteGenerator.fromImageProvider(
         MemoryImage(bytes),
         maximumColorCount: 8,
@@ -193,35 +296,90 @@ class SpotixAudioHandler extends BaseAudioHandler
         _emitState(_state.copyWith(dominantColor: color));
       }
     } catch (_) {
-      _emitState(_state.copyWith(dominantColor: AppColors.surfaceElevated));
+      if (_state.currentSong?.id == songId) {
+        _emitState(_state.copyWith(dominantColor: AppColors.surfaceElevated));
+      }
     }
   }
 
-  MediaItem _songToMediaItem(SongEntity song) {
+  MediaItem _songToMediaItem(SongEntity song, {Uri? artUri}) {
     return MediaItem(
       id: song.id.toString(),
       title: song.title,
       artist: song.artist,
       album: song.album,
       duration: song.duration,
+      artUri: artUri,
     );
+  }
+
+  void updateFavoriteIds(Set<int> favoriteIds) {
+    final currentSongId = _state.currentSong?.id;
+    final prevFav =
+        currentSongId != null && _favoriteIds.contains(currentSongId);
+    final nextFav =
+        currentSongId != null && favoriteIds.contains(currentSongId);
+    _favoriteIds = favoriteIds;
+    if (prevFav != nextFav) {
+      _reBroadcastCurrentState();
+    }
+  }
+
+  void _reBroadcastCurrentState() {
+    _broadcastAudioServiceState(_player.playbackEvent);
+  }
+
+  MediaControl _buildFavoriteControl(bool isFavorite) {
+    return MediaControl.custom(
+      androidIcon: isFavorite
+          ? 'drawable/ic_action_favorite_filled'
+          : 'drawable/ic_action_favorite_border',
+      label: isFavorite ? 'Quitar de favoritos' : 'Añadir a favoritos',
+      name: actionToggleFavorite,
+    );
+  }
+
+  MediaControl _buildRepeatControl(RepeatModeOption repeatMode) {
+    return switch (repeatMode) {
+      RepeatModeOption.off => MediaControl.custom(
+          androidIcon: 'drawable/ic_action_repeat_off',
+          label: 'Repetir: desactivado',
+          name: actionCycleRepeat,
+        ),
+      RepeatModeOption.all => MediaControl.custom(
+          androidIcon: 'drawable/ic_action_repeat_all',
+          label: 'Repetir: todo',
+          name: actionCycleRepeat,
+        ),
+      RepeatModeOption.one => MediaControl.custom(
+          androidIcon: 'drawable/ic_action_repeat_one',
+          label: 'Repetir: una',
+          name: actionCycleRepeat,
+        ),
+    };
   }
 
   void _broadcastAudioServiceState(PlaybackEvent event) {
     final playing = _player.playing;
+    final currentSongId = _state.currentSong?.id;
+    final isFavorite =
+        currentSongId != null && _favoriteIds.contains(currentSongId);
+
     playbackState.add(
       playbackState.value.copyWith(
         controls: [
+          _buildFavoriteControl(isFavorite),
           MediaControl.skipToPrevious,
           if (playing) MediaControl.pause else MediaControl.play,
           MediaControl.skipToNext,
+          _buildRepeatControl(_state.repeatMode),
         ],
         systemActions: const {
           MediaAction.seek,
           MediaAction.seekForward,
           MediaAction.seekBackward,
         },
-        androidCompactActionIndices: const [0, 1, 2],
+        androidCompactActionIndices: const [1, 2, 3],
         processingState: switch (_player.processingState) {
           ProcessingState.idle => AudioProcessingState.idle,
           ProcessingState.loading => AudioProcessingState.loading,
@@ -238,7 +396,42 @@ class SpotixAudioHandler extends BaseAudioHandler
     );
   }
 
-  Future<void> setQueueAndPlay(List<SongEntity> songs, int initialIndex) async {
+  @override
+  Future<dynamic> customAction(
+    String name, [
+    Map<String, dynamic>? extras,
+  ]) async {
+    if (name == actionToggleFavorite) {
+      final songId = _state.currentSong?.id;
+      if (songId == null) return null;
+      if (onToggleFavoriteRequested != null) {
+        final isNowFav = await onToggleFavoriteRequested!(songId);
+        final nextSet = Set<int>.from(_favoriteIds);
+        if (isNowFav) {
+          nextSet.add(songId);
+        } else {
+          nextSet.remove(songId);
+        }
+        _favoriteIds = nextSet;
+        _reBroadcastCurrentState();
+        return isNowFav;
+      }
+      return null;
+    }
+
+    if (name == actionCycleRepeat) {
+      await cycleRepeatMode();
+      return null;
+    }
+
+    return super.customAction(name, extras);
+  }
+
+  Future<void> setQueueAndPlay(
+    List<SongEntity> songs,
+    int initialIndex, {
+    int? sourcePlaylistId,
+  }) async {
     if (songs.isEmpty || initialIndex < 0 || initialIndex >= songs.length) {
       return;
     }
@@ -257,6 +450,8 @@ class SpotixAudioHandler extends BaseAudioHandler
         currentIndex: initialIndex,
         duration: songs[initialIndex].duration,
         position: Duration.zero,
+        sourcePlaylistId: sourcePlaylistId,
+        clearSourcePlaylist: sourcePlaylistId == null,
       ),
     );
 
