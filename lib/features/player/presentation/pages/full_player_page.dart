@@ -9,7 +9,7 @@ import '../../domain/entities/player_state_entity.dart';
 import '../providers/player_provider.dart';
 import '../widgets/song_options_sheet.dart';
 
-class FullPlayerPage extends ConsumerStatefulWidget {
+class FullPlayerPage extends ConsumerWidget {
   const FullPlayerPage({super.key});
 
   static Future<void> open(BuildContext context) {
@@ -31,14 +31,7 @@ class FullPlayerPage extends ConsumerStatefulWidget {
   }
 
   @override
-  ConsumerState<FullPlayerPage> createState() => _FullPlayerPageState();
-}
-
-class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
-  double? _dragValueMs;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final playerState = ref.watch(playerControllerProvider);
     final song = playerState.currentSong;
 
@@ -54,12 +47,6 @@ class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
 
     final favoriteIds = ref.watch(favoriteIdsProvider).value ?? const <int>{};
     final isFavorite = favoriteIds.contains(song.id);
-
-    final totalMs = playerState.duration.inMilliseconds.toDouble();
-    final maxMs = totalMs > 0 ? totalMs : 1.0;
-    final currentMs = (_dragValueMs ??
-            playerState.position.inMilliseconds.toDouble())
-        .clamp(0.0, maxMs);
 
     final topGradientColor = Color.lerp(
       playerState.dominantColor,
@@ -224,55 +211,10 @@ class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
 
                 const SizedBox(height: 16),
 
-                // Progress slider
-                SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    trackHeight: 3.5,
-                    thumbShape: const RoundSliderThumbShape(
-                      enabledThumbRadius: 6,
-                    ),
-                    overlayShape: const RoundSliderOverlayShape(
-                      overlayRadius: 14,
-                    ),
-                    activeTrackColor: AppColors.textPrimary,
-                    inactiveTrackColor: Colors.white24,
-                    thumbColor: AppColors.textPrimary,
-                  ),
-                  child: Slider(
-                    min: 0,
-                    max: maxMs,
-                    value: currentMs,
-                    onChanged: (value) {
-                      setState(() => _dragValueMs = value);
-                    },
-                    onChangeEnd: (value) async {
-                      setState(() => _dragValueMs = null);
-                      await ref
-                          .read(playerControllerProvider.notifier)
-                          .seek(Duration(milliseconds: value.round()));
-                    },
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        DurationFormatter.formatMilliseconds(currentMs.round()),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      Text(
-                        DurationFormatter.formatMilliseconds(totalMs.round()),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
+                // Progress slider (isolated to avoid rebuilding the whole page)
+                RepaintBoundary(
+                  child: _FullPlayerProgressSlider(
+                    duration: playerState.duration,
                   ),
                 ),
 
@@ -367,6 +309,83 @@ class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _FullPlayerProgressSlider extends ConsumerStatefulWidget {
+  const _FullPlayerProgressSlider({required this.duration});
+
+  final Duration duration;
+
+  @override
+  ConsumerState<_FullPlayerProgressSlider> createState() =>
+      _FullPlayerProgressSliderState();
+}
+
+class _FullPlayerProgressSliderState
+    extends ConsumerState<_FullPlayerProgressSlider> {
+  double? _dragValueMs;
+
+  @override
+  Widget build(BuildContext context) {
+    final position = ref.watch(playerPositionStreamProvider).value ??
+        Duration.zero;
+    final totalMs = widget.duration.inMilliseconds.toDouble();
+    final maxMs = totalMs > 0 ? totalMs : 1.0;
+    final currentMs =
+        (_dragValueMs ?? position.inMilliseconds.toDouble()).clamp(0.0, maxMs);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            trackHeight: 3.5,
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+            overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+            activeTrackColor: AppColors.textPrimary,
+            inactiveTrackColor: Colors.white24,
+            thumbColor: AppColors.textPrimary,
+          ),
+          child: Slider(
+            min: 0,
+            max: maxMs,
+            value: currentMs,
+            onChanged: (value) {
+              setState(() => _dragValueMs = value);
+            },
+            onChangeEnd: (value) async {
+              setState(() => _dragValueMs = null);
+              await ref
+                  .read(playerControllerProvider.notifier)
+                  .seek(Duration(milliseconds: value.round()));
+            },
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                DurationFormatter.formatMilliseconds(currentMs.round()),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              Text(
+                DurationFormatter.formatMilliseconds(totalMs.round()),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

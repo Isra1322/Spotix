@@ -14,8 +14,9 @@ class FavoritesPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final favoriteSongs = ref.watch(favoriteSongsProvider);
-    final currentSongId =
-        ref.watch(playerControllerProvider).currentSong?.id;
+    final currentSongId = ref.watch(
+      playerControllerProvider.select((s) => s.currentSong?.id),
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -70,6 +71,7 @@ class FavoritesPage extends ConsumerWidget {
             )
           : ListView.builder(
               padding: const EdgeInsets.only(bottom: 96),
+              itemExtent: 72,
               itemCount: favoriteSongs.length,
               itemBuilder: (context, index) {
                 final song = favoriteSongs[index];

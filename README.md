@@ -87,4 +87,4 @@ flutter pub get
 
 Si solo quieres probar la aplicación en tu dispositivo Android sin configurar el entorno de desarrollo, puedes descargar la última versión compilada directamente desde la pestaña de **Releases**:
 
-👉 [**Descargar última versión en Releases**](https://github.com/TU_USUARIO/Spotix/releases)
+👉 [**Descargar última versión en Releases**](https://github.com/Isra1322/Spotix/releases)

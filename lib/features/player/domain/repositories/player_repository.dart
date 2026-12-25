@@ -3,6 +3,7 @@ import '../entities/player_state_entity.dart';
 
 abstract interface class PlayerRepository {
   Stream<PlayerStateEntity> get stateStream;
+  Stream<Duration> get positionStream;
   PlayerStateEntity get currentState;
 
   Future<void> setQueueAndPlay(

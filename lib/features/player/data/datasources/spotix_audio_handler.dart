@@ -47,6 +47,7 @@ class SpotixAudioHandler extends BaseAudioHandler
   final Map<int, Uri> _artworkUriCache = {};
   Uri? _fallbackArtworkUri;
   Set<int> _favoriteIds = const {};
+  int? _lastResolvedArtworkSongId;
 
   int? _trackedSongId;
   bool _hasCountedCurrentPlay = false;
@@ -56,6 +57,7 @@ class SpotixAudioHandler extends BaseAudioHandler
   final List<StreamSubscription<dynamic>> _subscriptions = [];
 
   Stream<PlayerStateEntity> get playerStateStream => _stateController.stream;
+  Stream<Duration> get positionStream => _player.positionStream;
   PlayerStateEntity get currentPlayerState => _state;
 
   void _initListeners() {
@@ -75,9 +77,8 @@ class SpotixAudioHandler extends BaseAudioHandler
     );
 
     _subscriptions.add(
-      _player.positionStream.listen((position) {
+      _player.positionStream.listen((_) {
         _checkPlayCountThreshold();
-        _emitState(_state.copyWith(position: position));
       }),
     );
 
@@ -156,7 +157,8 @@ class SpotixAudioHandler extends BaseAudioHandler
     onSongPlayCounted?.call(songId);
   }
 
-  Future<void> _onTrackChanged(int index) async {
+  void _onTrackChanged(int index) {
+    if (index < 0 || index >= _state.queue.length) return;
     final song = _state.queue[index];
     if (_trackedSongId != song.id) {
       _trackedSongId = song.id;
@@ -182,6 +184,12 @@ class SpotixAudioHandler extends BaseAudioHandler
   }
 
   Future<void> _resolveArtworkAndPalette(SongEntity song) async {
+    if (_lastResolvedArtworkSongId == song.id &&
+        _artworkUriCache.containsKey(song.id)) {
+      return;
+    }
+    _lastResolvedArtworkSongId = song.id;
+
     try {
       final Uint8List? bytes = await _audioQuery.queryArtwork(
         song.id,
@@ -427,6 +435,15 @@ class SpotixAudioHandler extends BaseAudioHandler
     return super.customAction(name, extras);
   }
 
+  bool _isSameQueue(List<SongEntity> next) {
+    final current = _state.queue;
+    if (current.length != next.length) return false;
+    for (var i = 0; i < current.length; i++) {
+      if (current[i].id != next[i].id) return false;
+    }
+    return true;
+  }
+
   Future<void> setQueueAndPlay(
     List<SongEntity> songs,
     int initialIndex, {
@@ -436,13 +453,32 @@ class SpotixAudioHandler extends BaseAudioHandler
       return;
     }
 
-    final mediaItems = songs.map(_songToMediaItem).toList();
-    queue.add(mediaItems);
+    final sameQueue =
+        _isSameQueue(songs) && _player.sequence.length == songs.length;
 
     _trackedSongId = null;
     _hasCountedCurrentPlay = false;
     _accumulatedPlayDuration = Duration.zero;
     _playSegmentStartedAt = null;
+
+    if (sameQueue) {
+      _emitState(
+        _state.copyWith(
+          currentIndex: initialIndex,
+          duration: songs[initialIndex].duration,
+          position: Duration.zero,
+          sourcePlaylistId: sourcePlaylistId,
+          clearSourcePlaylist: sourcePlaylistId == null,
+        ),
+      );
+      _onTrackChanged(initialIndex);
+      await _player.seek(Duration.zero, index: initialIndex);
+      unawaited(_player.play());
+      return;
+    }
+
+    final mediaItems = songs.map(_songToMediaItem).toList();
+    queue.add(mediaItems);
 
     _emitState(
       _state.copyWith(
@@ -454,6 +490,7 @@ class SpotixAudioHandler extends BaseAudioHandler
         clearSourcePlaylist: sourcePlaylistId == null,
       ),
     );
+    _onTrackChanged(initialIndex);
 
     final sources = songs.asMap().entries.map((entry) {
       final song = entry.value;
@@ -464,9 +501,12 @@ class SpotixAudioHandler extends BaseAudioHandler
       return AudioSource.uri(uri, tag: item);
     }).toList();
 
-    await _player.setAudioSources(sources, initialIndex: initialIndex);
-    await _onTrackChanged(initialIndex);
-    await _player.play();
+    await _player.setAudioSources(
+      sources,
+      initialIndex: initialIndex,
+      initialPosition: Duration.zero,
+    );
+    unawaited(_player.play());
   }
 
   @override
@@ -482,10 +522,10 @@ class SpotixAudioHandler extends BaseAudioHandler
   Future<void> skipToNext() async {
     if (_player.hasNext) {
       await _player.seekToNext();
-      if (!_player.playing) await _player.play();
+      if (!_player.playing) unawaited(_player.play());
     } else if (_state.queue.isNotEmpty) {
       await _player.seek(Duration.zero, index: 0);
-      await _player.play();
+      if (!_player.playing) unawaited(_player.play());
     }
   }
 
@@ -497,10 +537,10 @@ class SpotixAudioHandler extends BaseAudioHandler
     }
     if (_player.hasPrevious) {
       await _player.seekToPrevious();
-      if (!_player.playing) await _player.play();
+      if (!_player.playing) unawaited(_player.play());
     } else if (_state.queue.isNotEmpty) {
       await _player.seek(Duration.zero, index: _state.queue.length - 1);
-      await _player.play();
+      if (!_player.playing) unawaited(_player.play());
     }
   }
 

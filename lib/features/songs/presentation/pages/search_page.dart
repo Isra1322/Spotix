@@ -38,8 +38,9 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     final query = ref.watch(searchQueryProvider);
     final filteredSongs = ref.watch(filteredSongsProvider);
     final favoriteIds = ref.watch(favoriteIdsProvider).value ?? const <int>{};
-    final currentSongId =
-        ref.watch(playerControllerProvider).currentSong?.id;
+    final currentSongId = ref.watch(
+      playerControllerProvider.select((s) => s.currentSong?.id),
+    );
 
     return SafeArea(
       child: Column(
@@ -92,6 +93,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                   )
                 : ListView.builder(
                     padding: const EdgeInsets.only(bottom: 96),
+                    itemExtent: 72,
                     itemCount: filteredSongs.length,
                     itemBuilder: (context, index) {
                       final song = filteredSongs[index];

@@ -15,8 +15,9 @@ class MostPlayedPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final rankedSongs = ref.watch(mostPlayedSongsProvider);
     final favoriteIds = ref.watch(favoriteIdsProvider).value ?? const <int>{};
-    final currentSongId =
-        ref.watch(playerControllerProvider).currentSong?.id;
+    final currentSongId = ref.watch(
+      playerControllerProvider.select((s) => s.currentSong?.id),
+    );
 
     final songs = rankedSongs.map((e) => e.song).toList();
 
@@ -71,6 +72,7 @@ class MostPlayedPage extends ConsumerWidget {
             )
           : ListView.builder(
               padding: const EdgeInsets.only(bottom: 96),
+              itemExtent: 72,
               itemCount: rankedSongs.length,
               itemBuilder: (context, index) {
                 final entry = rankedSongs[index];

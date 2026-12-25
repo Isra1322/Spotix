@@ -20,8 +20,9 @@ class PlaylistDetailPage extends ConsumerWidget {
     final playlist = playlists.where((p) => p.id == playlistId).firstOrNull;
     final songs = ref.watch(playlistSongsProvider(playlistId));
     final favoriteIds = ref.watch(favoriteIdsProvider).value ?? const <int>{};
-    final currentSongId =
-        ref.watch(playerControllerProvider).currentSong?.id;
+    final currentSongId = ref.watch(
+      playerControllerProvider.select((s) => s.currentSong?.id),
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -87,6 +88,7 @@ class PlaylistDetailPage extends ConsumerWidget {
             )
           : ListView.builder(
               padding: const EdgeInsets.only(bottom: 96),
+              itemExtent: 72,
               itemCount: songs.length,
               itemBuilder: (context, index) {
                 final song = songs[index];

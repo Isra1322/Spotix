@@ -35,8 +35,9 @@ class HomePage extends ConsumerWidget {
     final favoriteSongs = ref.watch(favoriteSongsProvider);
     final favoriteIds = ref.watch(favoriteIdsProvider).value ?? const <int>{};
     final mostPlayed = ref.watch(mostPlayedSongsProvider);
-    final currentSongId =
-        ref.watch(playerControllerProvider).currentSong?.id;
+    final currentSongId = ref.watch(
+      playerControllerProvider.select((s) => s.currentSong?.id),
+    );
     final profile = ref.watch(profileControllerProvider).value;
     final avatarPath = profile?.avatarPath;
     final hasAvatar =
@@ -250,7 +251,8 @@ class HomePage extends ConsumerWidget {
               ),
             )
           else
-            SliverList.builder(
+            SliverFixedExtentList.builder(
+              itemExtent: 72,
               itemCount: songs.length,
               itemBuilder: (context, index) {
                 final song = songs[index];

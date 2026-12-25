@@ -97,3 +97,7 @@ class PlayerController extends Notifier<PlayerStateEntity> {
 
 final playerControllerProvider =
     NotifierProvider<PlayerController, PlayerStateEntity>(PlayerController.new);
+
+final playerPositionStreamProvider = StreamProvider<Duration>((ref) {
+  return ref.watch(playerRepositoryProvider).positionStream;
+});

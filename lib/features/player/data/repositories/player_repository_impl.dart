@@ -12,6 +12,9 @@ class PlayerRepositoryImpl implements PlayerRepository {
   Stream<PlayerStateEntity> get stateStream => _audioHandler.playerStateStream;
 
   @override
+  Stream<Duration> get positionStream => _audioHandler.positionStream;
+
+  @override
   PlayerStateEntity get currentState => _audioHandler.currentPlayerState;
 
   @override
