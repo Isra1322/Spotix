@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
@@ -41,10 +42,58 @@ class SongOptionsBottomSheet extends ConsumerWidget {
   final SongEntity song;
   final int? playlistId;
 
+  Future<void> _changeArtwork(BuildContext sheetContext, WidgetRef ref) async {
+    final notifier = ref.read(customArtworksProvider.notifier);
+    Navigator.of(sheetContext).pop();
+
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 600,
+        maxHeight: 600,
+        imageQuality: 80,
+      );
+      if (picked == null) return;
+
+      final savedPath = await notifier.setCustomArtwork(song.id, picked.path);
+      if (parentContext.mounted && savedPath != null) {
+        ScaffoldMessenger.of(parentContext).showSnackBar(
+          const SnackBar(content: Text('Portada actualizada')),
+        );
+      }
+    } catch (e) {
+      if (parentContext.mounted) {
+        ScaffoldMessenger.of(parentContext).showSnackBar(
+          SnackBar(content: Text('No se pudo cambiar la portada: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _restoreArtwork(
+    BuildContext sheetContext,
+    WidgetRef ref,
+  ) async {
+    final notifier = ref.read(customArtworksProvider.notifier);
+    Navigator.of(sheetContext).pop();
+
+    await notifier.removeCustomArtwork(song.id);
+    if (parentContext.mounted) {
+      ScaffoldMessenger.of(parentContext).showSnackBar(
+        const SnackBar(content: Text('Portada original restaurada')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final favoriteIds = ref.watch(favoriteIdsProvider).value ?? const <int>{};
     final isFavorite = favoriteIds.contains(song.id);
+    final hasCustomArtwork = ref.watch(
+      customArtworksProvider.select(
+        (v) => v.value?.containsKey(song.id) ?? false,
+      ),
+    );
 
     return SafeArea(
       child: Column(
@@ -175,6 +224,29 @@ class SongOptionsBottomSheet extends ConsumerWidget {
                   );
                 }
               },
+            ),
+          ListTile(
+            leading: const Icon(
+              Icons.image_outlined,
+              color: AppColors.textPrimary,
+            ),
+            title: const Text(
+              'Cambiar portada',
+              style: TextStyle(color: AppColors.textPrimary),
+            ),
+            onTap: () => _changeArtwork(context, ref),
+          ),
+          if (hasCustomArtwork)
+            ListTile(
+              leading: const Icon(
+                Icons.restore,
+                color: AppColors.textPrimary,
+              ),
+              title: const Text(
+                'Restaurar portada original',
+                style: TextStyle(color: AppColors.textPrimary),
+              ),
+              onTap: () => _restoreArtwork(context, ref),
             ),
           ListTile(
             leading: const Icon(

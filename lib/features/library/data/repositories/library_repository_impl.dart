@@ -54,4 +54,16 @@ class LibraryRepositoryImpl implements LibraryRepository {
   @override
   Future<void> removeSongReferences(int songId) =>
       _localDataSource.removeSongReferences(songId);
+
+  @override
+  Future<Map<int, String>> getCustomArtworks() =>
+      _localDataSource.getCustomArtworks();
+
+  @override
+  Future<String?> setCustomArtwork(int songId, String sourceImagePath) =>
+      _localDataSource.setCustomArtwork(songId, sourceImagePath);
+
+  @override
+  Future<void> removeCustomArtwork(int songId) =>
+      _localDataSource.removeCustomArtwork(songId);
 }

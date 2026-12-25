@@ -35,6 +35,25 @@ final playerRepositoryProvider = Provider<PlayerRepository>((ref) {
     }
   });
 
+  final initialArtworks = ref.read(customArtworksProvider).value;
+  if (initialArtworks != null) {
+    handler.updateCustomArtworks(initialArtworks);
+  }
+  ref.listen<AsyncValue<Map<int, String>>>(customArtworksProvider, (prev, next) {
+    final nextMap = next.value;
+    if (nextMap == null) return;
+    handler.updateCustomArtworks(nextMap);
+
+    final currentSongId = handler.currentPlayerState.currentSong?.id;
+    if (currentSongId != null) {
+      final prevPath = prev?.value?[currentSongId];
+      final nextPath = nextMap[currentSongId];
+      if (prevPath != nextPath) {
+        handler.refreshArtworkForSong(currentSongId);
+      }
+    }
+  });
+
   return PlayerRepositoryImpl(handler);
 });
 

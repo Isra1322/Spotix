@@ -1,3 +1,7 @@
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../../../core/constants/app_constants.dart';
@@ -18,6 +22,9 @@ abstract interface class LibraryLocalDataSource {
   Future<void> recordPlay(int songId);
   Future<List<PlayStatEntity>> getTopPlayedStats({int limit = 50});
   Future<void> removeSongReferences(int songId);
+  Future<Map<int, String>> getCustomArtworks();
+  Future<String?> setCustomArtwork(int songId, String sourceImagePath);
+  Future<void> removeCustomArtwork(int songId);
 }
 
 class LibraryLocalDataSourceImpl implements LibraryLocalDataSource {
@@ -201,6 +208,7 @@ class LibraryLocalDataSourceImpl implements LibraryLocalDataSource {
 
   @override
   Future<void> removeSongReferences(int songId) async {
+    await removeCustomArtwork(songId);
     final db = await _db;
     await db.transaction((txn) async {
       await txn.delete(
@@ -219,5 +227,80 @@ class LibraryLocalDataSourceImpl implements LibraryLocalDataSource {
         whereArgs: [songId],
       );
     });
+  }
+
+  @override
+  Future<Map<int, String>> getCustomArtworks() async {
+    final db = await _db;
+    final rows = await db.query(AppConstants.tableCustomArtworks);
+    final result = <int, String>{};
+    for (final row in rows) {
+      final songId = row['song_id'] as int;
+      final imagePath = row['image_path'] as String;
+      if (File(imagePath).existsSync()) {
+        result[songId] = imagePath;
+      }
+    }
+    return result;
+  }
+
+  @override
+  Future<String?> setCustomArtwork(int songId, String sourceImagePath) async {
+    final sourceFile = File(sourceImagePath);
+    if (!sourceFile.existsSync()) return null;
+
+    final docsDir = await getApplicationDocumentsDirectory();
+    final artworkDir = Directory(p.join(docsDir.path, 'custom_artworks'));
+    if (!artworkDir.existsSync()) {
+      await artworkDir.create(recursive: true);
+    }
+
+    final targetPath = p.join(artworkDir.path, 'artwork_$songId.jpg');
+    await sourceFile.copy(targetPath);
+
+    final db = await _db;
+    await db.insert(
+      AppConstants.tableCustomArtworks,
+      {'song_id': songId, 'image_path': targetPath},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    return targetPath;
+  }
+
+  @override
+  Future<void> removeCustomArtwork(int songId) async {
+    final db = await _db;
+    final rows = await db.query(
+      AppConstants.tableCustomArtworks,
+      columns: ['image_path'],
+      where: 'song_id = ?',
+      whereArgs: [songId],
+      limit: 1,
+    );
+
+    if (rows.isNotEmpty) {
+      final imagePath = rows.first['image_path'] as String?;
+      if (imagePath != null && File(imagePath).existsSync()) {
+        try {
+          await File(imagePath).delete();
+        } catch (_) {}
+      }
+    } else {
+      final docsDir = await getApplicationDocumentsDirectory();
+      final fallbackFile = File(
+        p.join(docsDir.path, 'custom_artworks', 'artwork_$songId.jpg'),
+      );
+      if (fallbackFile.existsSync()) {
+        try {
+          await fallbackFile.delete();
+        } catch (_) {}
+      }
+    }
+
+    await db.delete(
+      AppConstants.tableCustomArtworks,
+      where: 'song_id = ?',
+      whereArgs: [songId],
+    );
   }
 }

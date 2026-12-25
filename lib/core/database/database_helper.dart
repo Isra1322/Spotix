@@ -28,7 +28,19 @@ class DatabaseHelper {
         await db.execute('PRAGMA foreign_keys = ON');
       },
       onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
     );
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS ${AppConstants.tableCustomArtworks} (
+          song_id INTEGER PRIMARY KEY,
+          image_path TEXT NOT NULL
+        )
+      ''');
+    }
   }
 
   Future<void> _onCreate(Database db, int version) async {
@@ -64,6 +76,13 @@ class DatabaseHelper {
         song_id INTEGER PRIMARY KEY,
         play_count INTEGER NOT NULL DEFAULT 0,
         last_played_at INTEGER NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE ${AppConstants.tableCustomArtworks} (
+        song_id INTEGER PRIMARY KEY,
+        image_path TEXT NOT NULL
       )
     ''');
   }

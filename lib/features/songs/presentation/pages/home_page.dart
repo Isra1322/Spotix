@@ -174,7 +174,7 @@ class HomePage extends ConsumerWidget {
                             SongArtwork(
                               songId: item.song.id,
                               size: 124,
-                              borderRadius: 8,
+                              isCircular: true,
                             ),
                             const SizedBox(height: 8),
                             Text(

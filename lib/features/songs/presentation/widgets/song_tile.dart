@@ -38,7 +38,11 @@ class SongTile extends StatelessWidget {
     return ListTile(
       onTap: onTap,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-      leading: SongArtwork(songId: song.id, size: 48, borderRadius: 4),
+      leading: SongArtwork(
+        songId: song.id,
+        size: 48,
+        isCircular: true,
+      ),
       title: Text(
         song.title,
         maxLines: 1,

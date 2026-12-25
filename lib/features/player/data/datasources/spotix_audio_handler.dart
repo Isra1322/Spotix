@@ -47,6 +47,7 @@ class SpotixAudioHandler extends BaseAudioHandler
   final Map<int, Uri> _artworkUriCache = {};
   Uri? _fallbackArtworkUri;
   Set<int> _favoriteIds = const {};
+  Map<int, String> _customArtworks = const {};
   int? _lastResolvedArtworkSongId;
 
   int? _trackedSongId;
@@ -183,15 +184,43 @@ class SpotixAudioHandler extends BaseAudioHandler
     unawaited(_resolveArtworkAndPalette(song));
   }
 
-  Future<void> _resolveArtworkAndPalette(SongEntity song) async {
-    if (_lastResolvedArtworkSongId == song.id &&
+  void updateCustomArtworks(Map<int, String> artworks) {
+    _customArtworks = artworks;
+  }
+
+  Future<void> refreshArtworkForSong(int songId) async {
+    _artworkUriCache.remove(songId);
+    if (_lastResolvedArtworkSongId == songId) {
+      _lastResolvedArtworkSongId = null;
+    }
+    final currentSong = _state.currentSong;
+    if (currentSong != null && currentSong.id == songId) {
+      await _resolveArtworkAndPalette(currentSong, forceRefresh: true);
+    }
+  }
+
+  Future<void> _resolveArtworkAndPalette(
+    SongEntity song, {
+    bool forceRefresh = false,
+  }) async {
+    if (!forceRefresh &&
+        _lastResolvedArtworkSongId == song.id &&
         _artworkUriCache.containsKey(song.id)) {
       return;
     }
     _lastResolvedArtworkSongId = song.id;
 
     try {
-      final Uint8List? bytes = await _audioQuery.queryArtwork(
+      Uint8List? bytes;
+      final customPath = _customArtworks[song.id];
+      if (customPath != null && customPath.isNotEmpty) {
+        final customFile = File(customPath);
+        if (customFile.existsSync()) {
+          bytes = await customFile.readAsBytes();
+        }
+      }
+
+      bytes ??= await _audioQuery.queryArtwork(
         song.id,
         ArtworkType.AUDIO,
         format: ArtworkFormat.JPEG,
@@ -200,7 +229,11 @@ class SpotixAudioHandler extends BaseAudioHandler
 
       final Uri resolvedUri;
       if (bytes != null && bytes.isNotEmpty) {
-        resolvedUri = await _cacheSongArtwork(song.id, bytes);
+        resolvedUri = await _cacheSongArtwork(
+          song.id,
+          bytes,
+          bustCache: forceRefresh,
+        );
         unawaited(_extractDominantColor(song.id, bytes));
       } else {
         resolvedUri = await _getOrCreateFallbackArtworkUri();
@@ -224,14 +257,21 @@ class SpotixAudioHandler extends BaseAudioHandler
     }
   }
 
-  Future<Uri> _cacheSongArtwork(int songId, Uint8List bytes) async {
-    final existing = _artworkUriCache[songId];
-    if (existing != null && File.fromUri(existing).existsSync()) {
-      return existing;
+  Future<Uri> _cacheSongArtwork(
+    int songId,
+    Uint8List bytes, {
+    bool bustCache = false,
+  }) async {
+    if (!bustCache) {
+      final existing = _artworkUriCache[songId];
+      if (existing != null && File.fromUri(existing).existsSync()) {
+        return existing;
+      }
     }
 
     final dir = await _getArtworkCacheDir();
-    final file = File(p.join(dir.path, 'artwork_$songId.jpg'));
+    final suffix = bustCache ? '_${DateTime.now().millisecondsSinceEpoch}' : '';
+    final file = File(p.join(dir.path, 'artwork_$songId$suffix.jpg'));
     await file.writeAsBytes(bytes, flush: true);
     return Uri.file(file.path);
   }

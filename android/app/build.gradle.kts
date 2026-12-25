@@ -47,3 +47,19 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+tasks.configureEach {
+    if (name == "assembleRelease") {
+        doLast {
+            val flutterApkDir = rootProject.layout.buildDirectory.dir("app/outputs/flutter-apk").get().asFile
+            val releaseApkDir = layout.buildDirectory.dir("outputs/apk/release").get().asFile
+
+            listOf(flutterApkDir, releaseApkDir).forEach { dir ->
+                val sourceApk = File(dir, "app-release.apk")
+                if (sourceApk.exists()) {
+                    sourceApk.copyTo(File(dir, "Spotix.apk"), overwrite = true)
+                }
+            }
+        }
+    }
+}

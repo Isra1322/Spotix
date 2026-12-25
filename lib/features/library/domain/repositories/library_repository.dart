@@ -21,4 +21,9 @@ abstract interface class LibraryRepository {
 
   // Cleanup
   Future<void> removeSongReferences(int songId);
+
+  // Custom artworks
+  Future<Map<int, String>> getCustomArtworks();
+  Future<String?> setCustomArtwork(int songId, String sourceImagePath);
+  Future<void> removeCustomArtwork(int songId);
 }

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/widgets/song_artwork.dart';
 import '../../../songs/domain/entities/song_entity.dart';
 import '../../../songs/presentation/providers/songs_provider.dart';
 import '../../data/datasources/library_local_datasource.dart';
@@ -145,3 +146,35 @@ final mostPlayedSongsProvider = Provider<List<RankedSong>>((ref) {
         (song: songMap[stat.songId]!, playCount: stat.playCount),
   ];
 });
+
+class CustomArtworksNotifier extends AsyncNotifier<Map<int, String>> {
+  @override
+  Future<Map<int, String>> build() {
+    return ref.read(libraryRepositoryProvider).getCustomArtworks();
+  }
+
+  Future<String?> setCustomArtwork(int songId, String sourceImagePath) async {
+    final savedPath = await ref
+        .read(libraryRepositoryProvider)
+        .setCustomArtwork(songId, sourceImagePath);
+    if (savedPath == null) return null;
+
+    SongArtwork.invalidateCache(songId);
+    final current = state.value ?? const <int, String>{};
+    state = AsyncData({...current, songId: savedPath});
+    return savedPath;
+  }
+
+  Future<void> removeCustomArtwork(int songId) async {
+    await ref.read(libraryRepositoryProvider).removeCustomArtwork(songId);
+    SongArtwork.invalidateCache(songId);
+    final current = Map<int, String>.from(state.value ?? const <int, String>{});
+    current.remove(songId);
+    state = AsyncData(current);
+  }
+}
+
+final customArtworksProvider =
+    AsyncNotifierProvider<CustomArtworksNotifier, Map<int, String>>(
+  CustomArtworksNotifier.new,
+);
