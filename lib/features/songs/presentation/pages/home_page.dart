@@ -14,6 +14,7 @@ import '../../../profile/presentation/pages/profile_settings_page.dart';
 import '../../../profile/presentation/providers/profile_provider.dart';
 import '../providers/songs_provider.dart';
 import '../widgets/delete_song_dialog.dart';
+import '../widgets/edit_song_info_dialog.dart';
 import '../widgets/song_tile.dart';
 
 class HomePage extends ConsumerWidget {
@@ -272,6 +273,9 @@ class HomePage extends ConsumerWidget {
                   },
                   onAddToPlaylist: () {
                     showAddToPlaylistSheet(context, ref, song);
+                  },
+                  onEditInfo: () {
+                    showEditSongInfoDialog(context, ref, song);
                   },
                   onDeleteFromDevice: () {
                     confirmAndDeleteSong(context, ref, song);

@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../library/presentation/providers/library_provider.dart';
 import '../../../songs/domain/entities/song_entity.dart';
 import '../../../songs/presentation/providers/songs_provider.dart';
 import '../../data/datasources/youtube_datasource.dart';
@@ -115,7 +118,7 @@ class YoutubeDownloadNotifier
     };
 
     try {
-      final savedLocation = await ref.read(onlineRepositoryProvider).downloadSong(
+      final result = await ref.read(onlineRepositoryProvider).downloadSong(
         song,
         onProgress: (progress) {
           final current = state[videoId];
@@ -130,15 +133,46 @@ class YoutubeDownloadNotifier
         },
       );
 
+      // Refresh local library so the downloaded song appears immediately
+      await ref.read(songsControllerProvider.notifier).refreshSongs();
+
+      // Associate downloaded YouTube thumbnail via customArtworksProvider
+      final thumbTempPath = result.thumbnailTempPath;
+      if (thumbTempPath != null) {
+        try {
+          var targetSongId = result.songId;
+          if (targetSongId == null) {
+            final localSongs =
+                ref.read(songsControllerProvider).value?.songs ?? const [];
+            final match = localSongs.where((s) {
+              if (s.dataPath.endsWith(result.fileName)) return true;
+              return s.title.toLowerCase() == result.cleanTitle.toLowerCase() &&
+                  s.artist.toLowerCase() == result.cleanArtist.toLowerCase();
+            }).firstOrNull;
+            targetSongId = match?.id;
+          }
+
+          if (targetSongId != null) {
+            await ref
+                .read(customArtworksProvider.notifier)
+                .setCustomArtwork(targetSongId, thumbTempPath);
+          }
+        } finally {
+          final thumbFile = File(thumbTempPath);
+          if (thumbFile.existsSync()) {
+            try {
+              await thumbFile.delete();
+            } catch (_) {}
+          }
+        }
+      }
+
       final doneState = YoutubeDownloadState(
         status: YoutubeDownloadStatus.completed,
         progress: 1.0,
-        savedLocation: savedLocation,
+        savedLocation: result.savedLocation,
       );
       state = {...state, videoId: doneState};
-
-      // Refresh local library so the downloaded song appears immediately
-      await ref.read(songsControllerProvider.notifier).refreshSongs();
       return doneState;
     } catch (e) {
       final failedState = YoutubeDownloadState(

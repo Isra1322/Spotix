@@ -8,6 +8,9 @@ import '../../../library/presentation/providers/library_provider.dart';
 import '../../../online/presentation/widgets/youtube_download_button.dart';
 import '../../domain/entities/player_state_entity.dart';
 import '../providers/player_provider.dart';
+import '../providers/sleep_timer_provider.dart';
+import '../widgets/periodic_marquee_text.dart';
+import '../widgets/sleep_timer_sheet.dart';
 import '../widgets/song_options_sheet.dart';
 
 class FullPlayerPage extends ConsumerWidget {
@@ -120,6 +123,7 @@ class FullPlayerPage extends ConsumerWidget {
                         song: song,
                         iconColor: AppColors.textPrimary,
                       ),
+                    const _SleepTimerActionButton(),
                     IconButton(
                       icon: const Icon(
                         Icons.more_vert,
@@ -176,10 +180,9 @@ class FullPlayerPage extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            song.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          PeriodicMarqueeText(
+                            key: ValueKey('title_${song.id}_${song.title}'),
+                            text: song.title,
                             style: const TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.bold,
@@ -409,6 +412,57 @@ class _FullPlayerProgressSliderState
           ),
         ),
       ],
+    );
+  }
+}
+
+class _SleepTimerActionButton extends ConsumerWidget {
+  const _SleepTimerActionButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final timerState = ref.watch(sleepTimerProvider);
+
+    if (!timerState.isActive) {
+      return IconButton(
+        icon: const Icon(
+          Icons.bedtime_outlined,
+          color: AppColors.textPrimary,
+        ),
+        tooltip: 'Temporizador de apagado',
+        onPressed: () => showSleepTimerSheet(context),
+      );
+    }
+
+    final badgeText = timerState.stopAtEndOfTrack
+        ? 'Fin'
+        : timerState.formattedRemaining;
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: () => showSleepTimerSheet(context),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.bedtime_rounded,
+              color: AppColors.primary,
+              size: 20,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              badgeText,
+              style: const TextStyle(
+                color: AppColors.primary,
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

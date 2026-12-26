@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../library/domain/entities/song_metadata_override.dart';
 import '../../../library/presentation/providers/library_provider.dart';
 import '../../../online/presentation/providers/online_provider.dart';
 import '../../../songs/domain/entities/song_entity.dart';
@@ -57,6 +58,20 @@ final playerRepositoryProvider = Provider<PlayerRepository>((ref) {
       }
     }
   });
+
+  final initialMetadata = ref.read(customSongMetadataProvider).value;
+  if (initialMetadata != null) {
+    handler.updateQueueMetadata(initialMetadata);
+  }
+  ref.listen<AsyncValue<Map<int, SongMetadataOverride>>>(
+    customSongMetadataProvider,
+    (_, next) {
+      final nextMap = next.value;
+      if (nextMap != null) {
+        handler.updateQueueMetadata(nextMap);
+      }
+    },
+  );
 
   return PlayerRepositoryImpl(handler);
 });

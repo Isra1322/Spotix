@@ -30,6 +30,26 @@ class SongEntity {
 
   Duration get duration => Duration(milliseconds: durationMs);
 
+  SongEntity copyWith({
+    String? title,
+    String? artist,
+    String? album,
+  }) {
+    return SongEntity(
+      id: id,
+      title: title ?? this.title,
+      artist: artist ?? this.artist,
+      album: album ?? this.album,
+      durationMs: durationMs,
+      uri: uri,
+      dataPath: dataPath,
+      dateAdded: dateAdded,
+      isLocal: isLocal,
+      youtubeVideoId: youtubeVideoId,
+      thumbnailUrl: thumbnailUrl,
+    );
+  }
+
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;

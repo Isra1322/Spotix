@@ -25,7 +25,7 @@ class OnlineRepositoryImpl implements OnlineRepository {
   }
 
   @override
-  Future<String> downloadSong(
+  Future<YoutubeDownloadResult> downloadSong(
     SongEntity song, {
     void Function(double? progress)? onProgress,
   }) {

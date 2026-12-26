@@ -8,6 +8,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/database/database_helper.dart';
 import '../../domain/entities/play_stat_entity.dart';
 import '../../domain/entities/playlist_entity.dart';
+import '../../domain/entities/song_metadata_override.dart';
 
 abstract interface class LibraryLocalDataSource {
   Future<Set<int>> getFavoriteSongIds();
@@ -25,6 +26,9 @@ abstract interface class LibraryLocalDataSource {
   Future<Map<int, String>> getCustomArtworks();
   Future<String?> setCustomArtwork(int songId, String sourceImagePath);
   Future<void> removeCustomArtwork(int songId);
+  Future<Map<int, SongMetadataOverride>> getCustomSongMetadata();
+  Future<void> setCustomSongMetadata(int songId, String title, String artist);
+  Future<void> removeCustomSongMetadata(int songId);
 }
 
 class LibraryLocalDataSourceImpl implements LibraryLocalDataSource {
@@ -209,6 +213,7 @@ class LibraryLocalDataSourceImpl implements LibraryLocalDataSource {
   @override
   Future<void> removeSongReferences(int songId) async {
     await removeCustomArtwork(songId);
+    await removeCustomSongMetadata(songId);
     final db = await _db;
     await db.transaction((txn) async {
       await txn.delete(
@@ -299,6 +304,47 @@ class LibraryLocalDataSourceImpl implements LibraryLocalDataSource {
 
     await db.delete(
       AppConstants.tableCustomArtworks,
+      where: 'song_id = ?',
+      whereArgs: [songId],
+    );
+  }
+
+  @override
+  Future<Map<int, SongMetadataOverride>> getCustomSongMetadata() async {
+    final db = await _db;
+    final rows = await db.query(AppConstants.tableCustomSongMetadata);
+    return {
+      for (final row in rows)
+        row['song_id'] as int: SongMetadataOverride(
+          title: row['title'] as String,
+          artist: row['artist'] as String,
+        ),
+    };
+  }
+
+  @override
+  Future<void> setCustomSongMetadata(
+    int songId,
+    String title,
+    String artist,
+  ) async {
+    final db = await _db;
+    await db.insert(
+      AppConstants.tableCustomSongMetadata,
+      {
+        'song_id': songId,
+        'title': title.trim(),
+        'artist': artist.trim(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  @override
+  Future<void> removeCustomSongMetadata(int songId) async {
+    final db = await _db;
+    await db.delete(
+      AppConstants.tableCustomSongMetadata,
       where: 'song_id = ?',
       whereArgs: [songId],
     );

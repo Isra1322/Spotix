@@ -6,6 +6,7 @@ import '../../../../core/widgets/song_artwork.dart';
 import '../../../player/presentation/providers/player_provider.dart';
 import '../../../songs/presentation/providers/songs_provider.dart';
 import '../../../songs/presentation/widgets/delete_song_dialog.dart';
+import '../../../songs/presentation/widgets/edit_song_info_dialog.dart';
 import '../../../songs/presentation/widgets/song_tile.dart';
 import '../providers/library_provider.dart';
 
@@ -110,6 +111,9 @@ class PlaylistDetailPage extends ConsumerWidget {
                     await ref
                         .read(playlistsProvider.notifier)
                         .removeSongFromPlaylist(playlistId, song.id);
+                  },
+                  onEditInfo: () {
+                    showEditSongInfoDialog(context, ref, song);
                   },
                   onDeleteFromDevice: () {
                     confirmAndDeleteSong(context, ref, song);

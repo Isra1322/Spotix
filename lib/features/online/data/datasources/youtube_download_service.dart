@@ -13,8 +13,26 @@ import 'youtube_datasource.dart';
 
 typedef DownloadProgressCallback = void Function(double? progress);
 
+class YoutubeDownloadResult {
+  const YoutubeDownloadResult({
+    required this.savedLocation,
+    required this.fileName,
+    required this.cleanTitle,
+    required this.cleanArtist,
+    this.songId,
+    this.thumbnailTempPath,
+  });
+
+  final String savedLocation;
+  final String fileName;
+  final String cleanTitle;
+  final String cleanArtist;
+  final int? songId;
+  final String? thumbnailTempPath;
+}
+
 abstract interface class YoutubeDownloadService {
-  Future<String> downloadAudio(
+  Future<YoutubeDownloadResult> downloadAudio(
     SongEntity song, {
     DownloadProgressCallback? onProgress,
   });
@@ -36,6 +54,52 @@ class YoutubeDownloadServiceImpl implements YoutubeDownloadService {
 
   final YoutubeDatasource _youtubeDatasource;
   final http.Client _http;
+
+  ({String title, String artist}) _cleanTrackMetadata(
+    String rawTitle,
+    String rawAuthor,
+  ) {
+    var artist = rawAuthor
+        .replaceAll(RegExp(r'\s*-\s*Topic$', caseSensitive: false), '')
+        .replaceAll(
+          RegExp(r'\s*(?:VEVO|Official|Oficial)$', caseSensitive: false),
+          '',
+        )
+        .trim();
+    if (artist.isEmpty) artist = rawAuthor.trim();
+    if (artist.isEmpty) artist = 'Desconocido';
+
+    // Remove common YouTube suffixes like (Official Video), [Letra], (Sold Out ...), etc.
+    var title = rawTitle
+        .replaceAll(
+          RegExp(
+            r'\s*[\(\[]\s*(?:official\s*(?:music\s*)?video|video\s*oficial|official\s*audio|audio\s*oficial|audio|lyrics?|lyric\s*video|letra|en\s*vivo|live|hd|4k|hq|visualizer|remastered|sold\s*out[^)\]]*)\s*[\)\]]',
+            caseSensitive: false,
+          ),
+          '',
+        )
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+
+    // Normalize en-dash / em-dash separators when surrounded by spaces
+    title = title.replaceAll(RegExp(r'\s+[–—]\s+'), ' - ');
+
+    final dashIndex = title.indexOf(' - ');
+    if (dashIndex > 0) {
+      final left = title.substring(0, dashIndex).trim();
+      final right = title.substring(dashIndex + 3).trim();
+      if (left.isNotEmpty && right.isNotEmpty) {
+        artist = left;
+        title = right;
+      }
+    }
+
+    if (title.isEmpty) {
+      title = rawTitle.trim();
+    }
+
+    return (title: title, artist: artist);
+  }
 
   String _sanitizePart(String input, {required String fallback}) {
     final cleaned = input
@@ -73,8 +137,33 @@ class YoutubeDownloadServiceImpl implements YoutubeDownloadService {
     return int.tryParse(totalStr);
   }
 
+  Future<String?> _downloadThumbnailTemp(
+    String? thumbnailUrl,
+    String videoId,
+    Directory tempDir,
+  ) async {
+    if (thumbnailUrl == null || thumbnailUrl.trim().isEmpty) return null;
+    final uri = Uri.tryParse(thumbnailUrl.trim());
+    if (uri == null || !uri.hasScheme || !uri.hasAuthority) return null;
+
+    try {
+      final response =
+          await _http.get(uri).timeout(const Duration(seconds: 6));
+      if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
+        final thumbFile = File(
+          p.join(tempDir.path, 'spotix_thumb_$videoId.jpg'),
+        );
+        await thumbFile.writeAsBytes(response.bodyBytes, flush: true);
+        return thumbFile.path;
+      }
+    } catch (e) {
+      debugPrint('Spotix thumbnail download skipped ($videoId): $e');
+    }
+    return null;
+  }
+
   @override
-  Future<String> downloadAudio(
+  Future<YoutubeDownloadResult> downloadAudio(
     SongEntity song, {
     DownloadProgressCallback? onProgress,
   }) async {
@@ -88,8 +177,9 @@ class YoutubeDownloadServiceImpl implements YoutubeDownloadService {
       throw Exception('No se encontraron enlaces de descarga para esta canción.');
     }
 
-    final safeArtist = _sanitizePart(song.artist, fallback: 'Desconocido');
-    final safeTitle = _sanitizePart(song.title, fallback: videoId);
+    final cleaned = _cleanTrackMetadata(song.title, song.artist);
+    final safeArtist = _sanitizePart(cleaned.artist, fallback: 'Desconocido');
+    final safeTitle = _sanitizePart(cleaned.title, fallback: videoId);
     final tempDir = await getTemporaryDirectory();
 
     Object? lastError;
@@ -101,7 +191,6 @@ class YoutubeDownloadServiceImpl implements YoutubeDownloadService {
       File? tempFile;
 
       try {
-        // 1. Probe with Range: bytes=0-0 to check range support, total size & mime
         final probeReq = http.Request('GET', uri)
           ..headers['Range'] = 'bytes=0-0';
         final probeRes = await _http.send(probeReq);
@@ -123,8 +212,19 @@ class YoutubeDownloadServiceImpl implements YoutubeDownloadService {
 
         final publicFile = File('/storage/emulated/0/Music/Spotix/$fileName');
         if (publicFile.existsSync()) {
+          final thumbPath = await _downloadThumbnailTemp(
+            song.thumbnailUrl,
+            videoId,
+            tempDir,
+          );
           onProgress?.call(1.0);
-          return 'Music/Spotix';
+          return YoutubeDownloadResult(
+            savedLocation: 'Music/Spotix',
+            fileName: fileName,
+            cleanTitle: cleaned.title,
+            cleanArtist: cleaned.artist,
+            thumbnailTempPath: thumbPath,
+          );
         }
 
         tempFile = File(
@@ -167,16 +267,32 @@ class YoutubeDownloadServiceImpl implements YoutubeDownloadService {
           continue;
         }
 
-        final savedLocation = await _saveToDeviceLibrary(
+        // Download thumbnail & save audio in parallel
+        final thumbFuture = _downloadThumbnailTemp(
+          song.thumbnailUrl,
+          videoId,
+          tempDir,
+        );
+        final saveFuture = _saveToDeviceLibrary(
           tempFile: tempFile,
           fileName: fileName,
-          title: song.title,
-          artist: song.artist,
+          title: cleaned.title,
+          artist: cleaned.artist,
           mimeType: format.mimeType,
         );
 
+        final saved = await saveFuture;
+        final thumbPath = await thumbFuture;
+
         onProgress?.call(1.0);
-        return savedLocation;
+        return YoutubeDownloadResult(
+          savedLocation: saved.location,
+          fileName: fileName,
+          cleanTitle: cleaned.title,
+          cleanArtist: cleaned.artist,
+          songId: saved.songId,
+          thumbnailTempPath: thumbPath,
+        );
       } catch (e) {
         lastError = e;
         debugPrint('Spotix Download retry ($videoId): $e');
@@ -256,7 +372,6 @@ class YoutubeDownloadServiceImpl implements YoutubeDownloadService {
         }),
       );
 
-      // Concatenate part files sequentially into destFile
       final outSink = destFile.openWrite();
       try {
         for (final partFile in partFiles) {
@@ -335,7 +450,7 @@ class YoutubeDownloadServiceImpl implements YoutubeDownloadService {
     }
   }
 
-  Future<String> _saveToDeviceLibrary({
+  Future<({String location, int? songId})> _saveToDeviceLibrary({
     required File tempFile,
     required String fileName,
     required String title,
@@ -344,7 +459,7 @@ class YoutubeDownloadServiceImpl implements YoutubeDownloadService {
   }) async {
     if (Platform.isAndroid) {
       try {
-        await _mediaStoreChannel.invokeMethod<String>(
+        final rawResult = await _mediaStoreChannel.invokeMethod<dynamic>(
           'saveAudioToMusic',
           <String, dynamic>{
             'tempPath': tempFile.path,
@@ -354,7 +469,11 @@ class YoutubeDownloadServiceImpl implements YoutubeDownloadService {
             'mimeType': mimeType,
           },
         );
-        return 'Music/Spotix';
+        if (rawResult is Map) {
+          final songId = (rawResult['songId'] as num?)?.toInt();
+          return (location: 'Music/Spotix', songId: songId);
+        }
+        return (location: 'Music/Spotix', songId: null);
       } catch (e) {
         debugPrint('Spotix saveAudioToMusic fallback: $e');
       }
@@ -379,7 +498,7 @@ class YoutubeDownloadServiceImpl implements YoutubeDownloadService {
       } catch (_) {}
     }
 
-    return destFile.path;
+    return (location: destFile.path, songId: null);
   }
 
   @override

@@ -9,7 +9,10 @@ import '../../../library/presentation/providers/library_provider.dart';
 import '../../../library/presentation/widgets/add_to_playlist_sheet.dart';
 import '../../../songs/domain/entities/song_entity.dart';
 import '../../../songs/presentation/widgets/delete_song_dialog.dart';
+import '../../../songs/presentation/widgets/edit_song_info_dialog.dart';
+import '../providers/sleep_timer_provider.dart';
 import 'share_song_sheet.dart';
+import 'sleep_timer_sheet.dart';
 
 Future<void> showSongOptionsSheet(
   BuildContext context,
@@ -95,6 +98,7 @@ class SongOptionsBottomSheet extends ConsumerWidget {
         (v) => v.value?.containsKey(song.id) ?? false,
       ),
     );
+    final timerState = ref.watch(sleepTimerProvider);
 
     return SafeArea(
       child: Column(
@@ -178,6 +182,41 @@ class SongOptionsBottomSheet extends ConsumerWidget {
               }
             },
           ),
+          ListTile(
+            leading: Icon(
+              timerState.isActive
+                  ? Icons.bedtime_rounded
+                  : Icons.bedtime_outlined,
+              color: timerState.isActive
+                  ? AppColors.primary
+                  : AppColors.textPrimary,
+            ),
+            title: Text(
+              'Temporizador de apagado',
+              style: TextStyle(
+                color: timerState.isActive
+                    ? AppColors.primary
+                    : AppColors.textPrimary,
+              ),
+            ),
+            subtitle: timerState.isActive
+                ? Text(
+                    timerState.stopAtEndOfTrack
+                        ? 'Al terminar la canción actual'
+                        : 'Restante: ${timerState.formattedRemaining}',
+                    style: const TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 12,
+                    ),
+                  )
+                : null,
+            onTap: () {
+              Navigator.of(context).pop();
+              if (parentContext.mounted) {
+                showSleepTimerSheet(parentContext);
+              }
+            },
+          ),
           if (song.isLocal) ...[
             ListTile(
               leading: const Icon(
@@ -243,6 +282,22 @@ class SongOptionsBottomSheet extends ConsumerWidget {
                   }
                 },
               ),
+            ListTile(
+              leading: const Icon(
+                Icons.edit_outlined,
+                color: AppColors.textPrimary,
+              ),
+              title: const Text(
+                'Editar información',
+                style: TextStyle(color: AppColors.textPrimary),
+              ),
+              onTap: () {
+                Navigator.of(context).pop();
+                if (parentContext.mounted) {
+                  showEditSongInfoDialog(parentContext, ref, song);
+                }
+              },
+            ),
             ListTile(
               leading: const Icon(
                 Icons.image_outlined,

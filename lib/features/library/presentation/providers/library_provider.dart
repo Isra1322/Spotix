@@ -7,6 +7,7 @@ import '../../data/datasources/library_local_datasource.dart';
 import '../../data/repositories/library_repository_impl.dart';
 import '../../domain/entities/play_stat_entity.dart';
 import '../../domain/entities/playlist_entity.dart';
+import '../../domain/entities/song_metadata_override.dart';
 import '../../domain/repositories/library_repository.dart';
 
 final libraryLocalDataSourceProvider = Provider<LibraryLocalDataSource>((ref) {
@@ -177,4 +178,38 @@ class CustomArtworksNotifier extends AsyncNotifier<Map<int, String>> {
 final customArtworksProvider =
     AsyncNotifierProvider<CustomArtworksNotifier, Map<int, String>>(
   CustomArtworksNotifier.new,
+);
+
+class CustomSongMetadataNotifier
+    extends AsyncNotifier<Map<int, SongMetadataOverride>> {
+  @override
+  Future<Map<int, SongMetadataOverride>> build() {
+    return ref.read(libraryRepositoryProvider).getCustomSongMetadata();
+  }
+
+  Future<void> setMetadata(int songId, String title, String artist) async {
+    final trimmedTitle = title.trim();
+    final trimmedArtist = artist.trim();
+    if (trimmedTitle.isEmpty || trimmedArtist.isEmpty) return;
+
+    await ref
+        .read(libraryRepositoryProvider)
+        .setCustomSongMetadata(songId, trimmedTitle, trimmedArtist);
+
+    final current = state.value ?? const <int, SongMetadataOverride>{};
+    state = AsyncData({
+      ...current,
+      songId: SongMetadataOverride(
+        title: trimmedTitle,
+        artist: trimmedArtist,
+      ),
+    });
+
+    await ref.read(songsControllerProvider.notifier).refreshSongs();
+  }
+}
+
+final customSongMetadataProvider = AsyncNotifierProvider<
+    CustomSongMetadataNotifier, Map<int, SongMetadataOverride>>(
+  CustomSongMetadataNotifier.new,
 );

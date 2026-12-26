@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../../../library/presentation/providers/library_provider.dart';
 import '../../../player/presentation/providers/player_provider.dart';
@@ -55,11 +58,31 @@ class SongsController extends AsyncNotifier<SongsState> {
       return SongsState(permissionStatus: status, songs: const []);
     }
 
+    if (Platform.isAndroid) {
+      final notifStatus = await Permission.notification.status;
+      if (!notifStatus.isGranted && !notifStatus.isPermanentlyDenied) {
+        await Permission.notification.request();
+      }
+    }
+
     final profile = await ref.read(profileControllerProvider.future);
-    final songs = await ref.read(getSongsUseCaseProvider)(
+    final rawSongs = await ref.read(getSongsUseCaseProvider)(
       hideShortAndWhatsappAudio: profile.hideShortAndWhatsappAudio,
     );
+    final songs = await _applyMetadataOverrides(rawSongs);
     return SongsState(permissionStatus: status, songs: songs);
+  }
+
+  Future<List<SongEntity>> _applyMetadataOverrides(
+    List<SongEntity> songs,
+  ) async {
+    final overrides = await ref.read(customSongMetadataProvider.future);
+    if (overrides.isEmpty) return songs;
+    return songs.map((song) {
+      final override = overrides[song.id];
+      if (override == null) return song;
+      return song.copyWith(title: override.title, artist: override.artist);
+    }).toList();
   }
 
   Future<void> retryPermission() async {
@@ -76,9 +99,10 @@ class SongsController extends AsyncNotifier<SongsState> {
 
     state = await AsyncValue.guard(() async {
       final profile = await ref.read(profileControllerProvider.future);
-      final songs = await ref.read(getSongsUseCaseProvider)(
+      final rawSongs = await ref.read(getSongsUseCaseProvider)(
         hideShortAndWhatsappAudio: profile.hideShortAndWhatsappAudio,
       );
+      final songs = await _applyMetadataOverrides(rawSongs);
       return SongsState(
         permissionStatus: AudioPermissionStatus.granted,
         songs: songs,

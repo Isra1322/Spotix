@@ -17,13 +17,15 @@ Future<void> main() async {
       builder: () => SpotixAudioHandler(),
       config: const AudioServiceConfig(
         androidNotificationChannelId: 'com.example.spotix.channel.audio',
-        androidNotificationChannelName: 'Spotix Playback',
+        androidNotificationChannelName: 'Spotix Reproductor',
         androidNotificationIcon: 'drawable/ic_stat_spotix',
-        androidNotificationOngoing: true,
-        androidStopForegroundOnPause: true,
+        androidNotificationOngoing: false,
+        androidStopForegroundOnPause: false,
+        androidShowNotificationBadge: true,
       ),
     );
-  } catch (_) {
+  } catch (e) {
+    debugPrint('Spotix AudioService.init error: $e');
     audioHandler = SpotixAudioHandler();
   }
 

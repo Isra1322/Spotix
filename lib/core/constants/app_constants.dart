@@ -5,7 +5,7 @@ class AppConstants {
 
   // Database
   static const String databaseName = 'spotix.db';
-  static const int databaseVersion = 2;
+  static const int databaseVersion = 3;
 
   // Tables
   static const String tableFavorites = 'favorites';
@@ -13,6 +13,7 @@ class AppConstants {
   static const String tablePlaylistSongs = 'playlist_songs';
   static const String tablePlayStats = 'play_stats';
   static const String tableCustomArtworks = 'custom_artworks';
+  static const String tableCustomSongMetadata = 'custom_song_metadata';
 
   // Playback stats threshold
   static const Duration playCountThreshold = Duration(seconds: 15);

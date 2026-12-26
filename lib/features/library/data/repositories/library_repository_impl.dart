@@ -1,5 +1,6 @@
 import '../../domain/entities/play_stat_entity.dart';
 import '../../domain/entities/playlist_entity.dart';
+import '../../domain/entities/song_metadata_override.dart';
 import '../../domain/repositories/library_repository.dart';
 import '../datasources/library_local_datasource.dart';
 
@@ -66,4 +67,16 @@ class LibraryRepositoryImpl implements LibraryRepository {
   @override
   Future<void> removeCustomArtwork(int songId) =>
       _localDataSource.removeCustomArtwork(songId);
+
+  @override
+  Future<Map<int, SongMetadataOverride>> getCustomSongMetadata() =>
+      _localDataSource.getCustomSongMetadata();
+
+  @override
+  Future<void> setCustomSongMetadata(int songId, String title, String artist) =>
+      _localDataSource.setCustomSongMetadata(songId, title, artist);
+
+  @override
+  Future<void> removeCustomSongMetadata(int songId) =>
+      _localDataSource.removeCustomSongMetadata(songId);
 }

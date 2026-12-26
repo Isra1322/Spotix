@@ -15,6 +15,7 @@ class SongTile extends StatelessWidget {
     this.onToggleFavorite,
     this.onAddToPlaylist,
     this.onRemoveFromPlaylist,
+    this.onEditInfo,
     this.onDeleteFromDevice,
     this.trailingAction,
     this.subtitleSuffix,
@@ -27,6 +28,7 @@ class SongTile extends StatelessWidget {
   final VoidCallback? onToggleFavorite;
   final VoidCallback? onAddToPlaylist;
   final VoidCallback? onRemoveFromPlaylist;
+  final VoidCallback? onEditInfo;
   final VoidCallback? onDeleteFromDevice;
   final Widget? trailingAction;
   final String? subtitleSuffix;
@@ -81,6 +83,7 @@ class SongTile extends StatelessWidget {
             ),
           if (onAddToPlaylist != null ||
               onRemoveFromPlaylist != null ||
+              onEditInfo != null ||
               onDeleteFromDevice != null)
             PopupMenuButton<String>(
               icon: const Icon(
@@ -92,6 +95,7 @@ class SongTile extends StatelessWidget {
               onSelected: (value) {
                 if (value == 'add_playlist') onAddToPlaylist?.call();
                 if (value == 'remove_playlist') onRemoveFromPlaylist?.call();
+                if (value == 'edit_info') onEditInfo?.call();
                 if (value == 'delete_device') onDeleteFromDevice?.call();
               },
               itemBuilder: (context) => [
@@ -114,6 +118,17 @@ class SongTile extends StatelessWidget {
                         Icon(Icons.remove_circle_outline_rounded, size: 20),
                         SizedBox(width: 12),
                         Text('Quitar de la playlist'),
+                      ],
+                    ),
+                  ),
+                if (onEditInfo != null)
+                  const PopupMenuItem(
+                    value: 'edit_info',
+                    child: Row(
+                      children: [
+                        Icon(Icons.edit_outlined, size: 20),
+                        SizedBox(width: 12),
+                        Text('Editar información'),
                       ],
                     ),
                   ),

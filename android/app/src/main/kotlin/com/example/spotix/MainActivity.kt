@@ -277,8 +277,20 @@ class MainActivity : AudioServiceActivity() {
                     values.put(MediaStore.Audio.Media.IS_PENDING, 0)
                     contentResolver.update(uri, values, null, null)
 
+                    val insertedId = try {
+                        ContentUris.parseId(uri)
+                    } catch (_: Exception) {
+                        null
+                    }
+
                     mainHandler.post {
-                        result.success("Music/Spotix/$fileName")
+                        result.success(
+                            mapOf(
+                                "location" to "Music/Spotix/$fileName",
+                                "songId" to insertedId,
+                                "fileName" to fileName,
+                            ),
+                        )
                     }
                 } else {
                     @Suppress("DEPRECATION")
@@ -296,9 +308,20 @@ class MainActivity : AudioServiceActivity() {
                         applicationContext,
                         arrayOf(destFile.absolutePath),
                         arrayOf(mimeType),
-                    ) { _, _ ->
+                    ) { _, scannedUri ->
+                        val scannedId = try {
+                            scannedUri?.let { ContentUris.parseId(it) }
+                        } catch (_: Exception) {
+                            null
+                        }
                         mainHandler.post {
-                            result.success(destFile.absolutePath)
+                            result.success(
+                                mapOf(
+                                    "location" to destFile.absolutePath,
+                                    "songId" to scannedId,
+                                    "fileName" to fileName,
+                                ),
+                            )
                         }
                     }
                 }

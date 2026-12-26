@@ -13,6 +13,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../library/domain/entities/song_metadata_override.dart';
 import '../../../songs/domain/entities/song_entity.dart';
 import '../../domain/entities/player_state_entity.dart';
 
@@ -77,6 +78,7 @@ class SpotixAudioHandler extends BaseAudioHandler
           _flushPlaySegment();
         }
         _emitState(_state.copyWith(isPlaying: playing));
+        _reBroadcastCurrentState();
       }),
     );
 
@@ -195,6 +197,33 @@ class SpotixAudioHandler extends BaseAudioHandler
 
   void updateCustomArtworks(Map<int, String> artworks) {
     _customArtworks = artworks;
+  }
+
+  void updateQueueMetadata(Map<int, SongMetadataOverride> overrides) {
+    if (_state.queue.isEmpty || overrides.isEmpty) return;
+
+    var anyChanged = false;
+    final updatedQueue = _state.queue.map((song) {
+      if (!song.isLocal) return song;
+      final override = overrides[song.id];
+      if (override == null) return song;
+      if (song.title == override.title && song.artist == override.artist) {
+        return song;
+      }
+      anyChanged = true;
+      return song.copyWith(title: override.title, artist: override.artist);
+    }).toList();
+
+    if (!anyChanged) return;
+
+    _emitState(_state.copyWith(queue: List.unmodifiable(updatedQueue)));
+
+    final current = _state.currentSong;
+    if (current != null) {
+      final artUri = _artworkUriCache[current.id] ?? _fallbackArtworkUri;
+      mediaItem.add(_songToMediaItem(current, artUri: artUri));
+      _reBroadcastCurrentState();
+    }
   }
 
   Future<void> refreshArtworkForSong(int songId) async {
@@ -464,6 +493,10 @@ class SpotixAudioHandler extends BaseAudioHandler
           MediaAction.seek,
           MediaAction.seekForward,
           MediaAction.seekBackward,
+          MediaAction.play,
+          MediaAction.pause,
+          MediaAction.skipToNext,
+          MediaAction.skipToPrevious,
         },
         androidCompactActionIndices: const [1, 2, 3],
         processingState: switch (_player.processingState) {

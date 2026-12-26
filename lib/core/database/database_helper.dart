@@ -41,6 +41,15 @@ class DatabaseHelper {
         )
       ''');
     }
+    if (oldVersion < 3) {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS ${AppConstants.tableCustomSongMetadata} (
+          song_id INTEGER PRIMARY KEY,
+          title TEXT NOT NULL,
+          artist TEXT NOT NULL
+        )
+      ''');
+    }
   }
 
   Future<void> _onCreate(Database db, int version) async {
@@ -83,6 +92,14 @@ class DatabaseHelper {
       CREATE TABLE ${AppConstants.tableCustomArtworks} (
         song_id INTEGER PRIMARY KEY,
         image_path TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE ${AppConstants.tableCustomSongMetadata} (
+        song_id INTEGER PRIMARY KEY,
+        title TEXT NOT NULL,
+        artist TEXT NOT NULL
       )
     ''');
   }

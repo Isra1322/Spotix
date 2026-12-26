@@ -11,6 +11,7 @@ import '../../../online/presentation/widgets/youtube_download_button.dart';
 import '../../../player/presentation/providers/player_provider.dart';
 import '../providers/songs_provider.dart';
 import '../widgets/delete_song_dialog.dart';
+import '../widgets/edit_song_info_dialog.dart';
 import '../widgets/song_tile.dart';
 
 enum _SearchSource { local, youtube }
@@ -286,6 +287,10 @@ class _LocalResultsList extends ConsumerWidget {
           onAddToPlaylist: () {
             onSongTapped();
             showAddToPlaylistSheet(context, ref, song);
+          },
+          onEditInfo: () {
+            onSongTapped();
+            showEditSongInfoDialog(context, ref, song);
           },
           onDeleteFromDevice: () {
             onSongTapped();

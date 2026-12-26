@@ -1,5 +1,6 @@
 import '../entities/play_stat_entity.dart';
 import '../entities/playlist_entity.dart';
+import '../entities/song_metadata_override.dart';
 
 abstract interface class LibraryRepository {
   // Favorites
@@ -26,4 +27,9 @@ abstract interface class LibraryRepository {
   Future<Map<int, String>> getCustomArtworks();
   Future<String?> setCustomArtwork(int songId, String sourceImagePath);
   Future<void> removeCustomArtwork(int songId);
+
+  // Custom song metadata
+  Future<Map<int, SongMetadataOverride>> getCustomSongMetadata();
+  Future<void> setCustomSongMetadata(int songId, String title, String artist);
+  Future<void> removeCustomSongMetadata(int songId);
 }
