@@ -5,6 +5,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/duration_formatter.dart';
 import '../../../../core/widgets/song_artwork.dart';
 import '../../../library/presentation/providers/library_provider.dart';
+import '../../../online/presentation/widgets/youtube_download_button.dart';
 import '../../domain/entities/player_state_entity.dart';
 import '../providers/player_provider.dart';
 import '../widgets/song_options_sheet.dart';
@@ -89,9 +90,11 @@ class FullPlayerPage extends ConsumerWidget {
                     Expanded(
                       child: Column(
                         children: [
-                          const Text(
-                            'REPRODUCIENDO DESDE TU DISPOSITIVO',
-                            style: TextStyle(
+                          Text(
+                            song.isLocal
+                                ? 'REPRODUCIENDO DESDE TU DISPOSITIVO'
+                                : 'REPRODUCIENDO DESDE YOUTUBE',
+                            style: const TextStyle(
                               fontSize: 10,
                               letterSpacing: 1.1,
                               fontWeight: FontWeight.w600,
@@ -112,6 +115,11 @@ class FullPlayerPage extends ConsumerWidget {
                         ],
                       ),
                     ),
+                    if (!song.isLocal)
+                      YoutubeDownloadButton(
+                        song: song,
+                        iconColor: AppColors.textPrimary,
+                      ),
                     IconButton(
                       icon: const Icon(
                         Icons.more_vert,
@@ -149,6 +157,7 @@ class FullPlayerPage extends ConsumerWidget {
                         final artSize = constraints.maxWidth.clamp(220.0, 340.0);
                         return SongArtwork(
                           songId: song.id,
+                          imageUrl: song.thumbnailUrl,
                           size: artSize,
                           borderRadius: 12,
                           artworkQuality: 600,
@@ -190,22 +199,23 @@ class FullPlayerPage extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    IconButton(
-                      icon: Icon(
-                        isFavorite
-                            ? Icons.favorite_rounded
-                            : Icons.favorite_border_rounded,
-                        color: isFavorite
-                            ? AppColors.primary
-                            : AppColors.textPrimary,
-                        size: 28,
+                    if (song.isLocal)
+                      IconButton(
+                        icon: Icon(
+                          isFavorite
+                              ? Icons.favorite_rounded
+                              : Icons.favorite_border_rounded,
+                          color: isFavorite
+                              ? AppColors.primary
+                              : AppColors.textPrimary,
+                          size: 28,
+                        ),
+                        onPressed: () {
+                          ref
+                              .read(favoriteIdsProvider.notifier)
+                              .toggleFavorite(song.id);
+                        },
                       ),
-                      onPressed: () {
-                        ref
-                            .read(favoriteIdsProvider.notifier)
-                            .toggleFavorite(song.id);
-                      },
-                    ),
                   ],
                 ),
 
@@ -251,11 +261,13 @@ class FullPlayerPage extends ConsumerWidget {
                       },
                     ),
                     GestureDetector(
-                      onTap: () {
-                        ref
-                            .read(playerControllerProvider.notifier)
-                            .togglePlayPause();
-                      },
+                      onTap: playerState.isLoadingTrack
+                          ? null
+                          : () {
+                              ref
+                                  .read(playerControllerProvider.notifier)
+                                  .togglePlayPause();
+                            },
                       child: Container(
                         width: 68,
                         height: 68,
@@ -263,13 +275,24 @@ class FullPlayerPage extends ConsumerWidget {
                           color: AppColors.textPrimary,
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(
-                          playerState.isPlaying
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded,
-                          color: Colors.black,
-                          size: 38,
-                        ),
+                        child: playerState.isLoadingTrack
+                            ? const Center(
+                                child: SizedBox(
+                                  width: 28,
+                                  height: 28,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 3,
+                                    color: Colors.black,
+                                  ),
+                                ),
+                              )
+                            : Icon(
+                                playerState.isPlaying
+                                    ? Icons.pause_rounded
+                                    : Icons.play_arrow_rounded,
+                                color: Colors.black,
+                                size: 38,
+                              ),
                       ),
                     ),
                     IconButton(

@@ -88,6 +88,7 @@ class SongArtwork extends ConsumerStatefulWidget {
   const SongArtwork({
     super.key,
     required this.songId,
+    this.imageUrl,
     this.size = 48,
     this.borderRadius = 4,
     this.isCircular = false,
@@ -95,6 +96,7 @@ class SongArtwork extends ConsumerStatefulWidget {
   });
 
   final int songId;
+  final String? imageUrl;
   final double size;
   final double borderRadius;
   final bool isCircular;
@@ -169,28 +171,41 @@ class _SongArtworkState extends ConsumerState<SongArtwork>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final customPath = ref.watch(
-      customArtworksProvider.select((v) => v.value?[widget.songId]),
-    );
-    _ensureLoaded(customPath);
-
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final cachePx = (widget.size * dpr).round().clamp(48, 800);
 
     final Widget content;
-    if (_bytes != null) {
-      content = Image.memory(
-        _bytes!,
+    final remoteUrl = widget.imageUrl;
+    if (remoteUrl != null && remoteUrl.isNotEmpty) {
+      content = Image.network(
+        remoteUrl,
         width: widget.size,
         height: widget.size,
         fit: BoxFit.cover,
         cacheWidth: cachePx,
         cacheHeight: cachePx,
-        gaplessPlayback: true,
         errorBuilder: (_, _, _) => _ArtworkFallback(size: widget.size),
       );
     } else {
-      content = _ArtworkFallback(size: widget.size);
+      final customPath = ref.watch(
+        customArtworksProvider.select((v) => v.value?[widget.songId]),
+      );
+      _ensureLoaded(customPath);
+
+      if (_bytes != null) {
+        content = Image.memory(
+          _bytes!,
+          width: widget.size,
+          height: widget.size,
+          fit: BoxFit.cover,
+          cacheWidth: cachePx,
+          cacheHeight: cachePx,
+          gaplessPlayback: true,
+          errorBuilder: (_, _, _) => _ArtworkFallback(size: widget.size),
+        );
+      } else {
+        content = _ArtworkFallback(size: widget.size);
+      }
     }
 
     final child = SizedBox(

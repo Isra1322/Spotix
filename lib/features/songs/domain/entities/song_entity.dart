@@ -11,6 +11,9 @@ class SongEntity {
     required this.uri,
     required this.dataPath,
     this.dateAdded,
+    this.isLocal = true,
+    this.youtubeVideoId,
+    this.thumbnailUrl,
   });
 
   final int id;
@@ -21,15 +24,21 @@ class SongEntity {
   final String uri;
   final String dataPath;
   final int? dateAdded;
+  final bool isLocal;
+  final String? youtubeVideoId;
+  final String? thumbnailUrl;
 
   Duration get duration => Duration(milliseconds: durationMs);
 
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is SongEntity && other.id == id;
+    return other is SongEntity &&
+        other.id == id &&
+        other.isLocal == isLocal &&
+        other.youtubeVideoId == youtubeVideoId;
   }
 
   @override
-  int get hashCode => id.hashCode;
+  int get hashCode => Object.hash(id, isLocal, youtubeVideoId);
 }

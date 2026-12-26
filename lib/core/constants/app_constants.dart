@@ -20,4 +20,5 @@ class AppConstants {
   // Native channels
   static const String mediaStoreChannel = 'com.example.spotix/media_store';
   static const String shareChannel = 'com.example.spotix/share';
+  static const String newpipeChannel = 'com.example.spotix/newpipe';
 }

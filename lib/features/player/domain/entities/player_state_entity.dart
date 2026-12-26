@@ -20,6 +20,7 @@ class PlayerStateEntity {
     this.repeatMode = RepeatModeOption.off,
     this.dominantColor = const Color(0xFF282828),
     this.sourcePlaylistId,
+    this.isLoadingTrack = false,
   });
 
   final List<SongEntity> queue;
@@ -31,6 +32,7 @@ class PlayerStateEntity {
   final RepeatModeOption repeatMode;
   final Color dominantColor;
   final int? sourcePlaylistId;
+  final bool isLoadingTrack;
 
   SongEntity? get currentSong {
     if (currentIndex < 0 || currentIndex >= queue.length) return null;
@@ -50,6 +52,7 @@ class PlayerStateEntity {
     Color? dominantColor,
     int? sourcePlaylistId,
     bool clearSourcePlaylist = false,
+    bool? isLoadingTrack,
   }) {
     return PlayerStateEntity(
       queue: queue ?? this.queue,
@@ -63,6 +66,7 @@ class PlayerStateEntity {
       sourcePlaylistId: clearSourcePlaylist
           ? null
           : (sourcePlaylistId ?? this.sourcePlaylistId),
+      isLoadingTrack: isLoadingTrack ?? this.isLoadingTrack,
     );
   }
 }

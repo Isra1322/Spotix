@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../library/presentation/providers/library_provider.dart';
+import '../../../online/presentation/providers/online_provider.dart';
 import '../../../songs/domain/entities/song_entity.dart';
 import '../../data/datasources/spotix_audio_handler.dart';
 import '../../data/repositories/player_repository_impl.dart';
@@ -22,6 +23,9 @@ final playerRepositoryProvider = Provider<PlayerRepository>((ref) {
   };
   handler.onToggleFavoriteRequested = (songId) {
     return ref.read(favoriteIdsProvider.notifier).toggleFavorite(songId);
+  };
+  handler.onResolveYoutubeStreamUrls = (videoId) {
+    return ref.read(onlineRepositoryProvider).getAudioStreamUrls(videoId);
   };
 
   final initialFavorites = ref.read(favoriteIdsProvider).value;

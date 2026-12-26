@@ -18,6 +18,7 @@ import '../../domain/entities/player_state_entity.dart';
 
 typedef OnSongPlayCounted = Future<void> Function(int songId);
 typedef OnToggleFavoriteRequested = Future<bool> Function(int songId);
+typedef OnResolveYoutubeStreamUrls = Future<List<String>> Function(String videoId);
 
 /// Background audio handler integrating `just_audio` with `audio_service`
 /// for notification/lock-screen controls, dynamic artwork palette extraction,
@@ -40,11 +41,13 @@ class SpotixAudioHandler extends BaseAudioHandler
 
   OnSongPlayCounted? onSongPlayCounted;
   OnToggleFavoriteRequested? onToggleFavoriteRequested;
+  OnResolveYoutubeStreamUrls? onResolveYoutubeStreamUrls;
 
   final _stateController = StreamController<PlayerStateEntity>.broadcast();
   PlayerStateEntity _state = const PlayerStateEntity();
 
   final Map<int, Uri> _artworkUriCache = {};
+  final Map<String, String> _youtubeStreamCache = {};
   Uri? _fallbackArtworkUri;
   Set<int> _favoriteIds = const {};
   Map<int, String> _customArtworks = const {};
@@ -93,6 +96,9 @@ class SpotixAudioHandler extends BaseAudioHandler
 
     _subscriptions.add(
       _player.currentIndexStream.listen((index) {
+        if (_state.currentSong != null && !_state.currentSong!.isLocal) {
+          return;
+        }
         if (index == null || index < 0 || index >= _state.queue.length) return;
         _onTrackChanged(index);
       }),
@@ -153,6 +159,7 @@ class SpotixAudioHandler extends BaseAudioHandler
 
   void _markCurrentSongCounted() {
     if (_hasCountedCurrentPlay || _trackedSongId == null) return;
+    if (_state.currentSong != null && !_state.currentSong!.isLocal) return;
     _hasCountedCurrentPlay = true;
     final songId = _trackedSongId!;
     onSongPlayCounted?.call(songId);
@@ -168,7 +175,9 @@ class SpotixAudioHandler extends BaseAudioHandler
       _playSegmentStartedAt = _player.playing ? DateTime.now() : null;
     }
 
-    final cachedArtUri = _artworkUriCache[song.id] ?? _fallbackArtworkUri;
+    final cachedArtUri = song.isLocal
+        ? (_artworkUriCache[song.id] ?? _fallbackArtworkUri)
+        : _validHttpUri(song.thumbnailUrl);
     final item = _songToMediaItem(song, artUri: cachedArtUri);
     mediaItem.add(item);
 
@@ -209,6 +218,35 @@ class SpotixAudioHandler extends BaseAudioHandler
       return;
     }
     _lastResolvedArtworkSongId = song.id;
+
+    if (!song.isLocal) {
+      final artUri = _validHttpUri(song.thumbnailUrl);
+      if (artUri != null) {
+        if (_state.currentSong?.id == song.id) {
+          mediaItem.add(_songToMediaItem(song, artUri: artUri));
+        }
+        try {
+          final palette = await PaletteGenerator.fromImageProvider(
+            NetworkImage(artUri.toString()),
+            maximumColorCount: 8,
+          );
+          final color = palette.darkVibrantColor?.color ??
+              palette.vibrantColor?.color ??
+              palette.dominantColor?.color ??
+              AppColors.surfaceElevated;
+          if (_state.currentSong?.id == song.id) {
+            _emitState(_state.copyWith(dominantColor: color));
+          }
+        } catch (_) {
+          if (_state.currentSong?.id == song.id) {
+            _emitState(_state.copyWith(dominantColor: AppColors.surfaceElevated));
+          }
+        }
+      } else if (_state.currentSong?.id == song.id) {
+        _emitState(_state.copyWith(dominantColor: AppColors.surfaceElevated));
+      }
+      return;
+    }
 
     try {
       Uint8List? bytes;
@@ -493,6 +531,12 @@ class SpotixAudioHandler extends BaseAudioHandler
       return;
     }
 
+    final targetSong = songs[initialIndex];
+    if (!targetSong.isLocal) {
+      await _playYoutubeFromQueue(songs, initialIndex);
+      return;
+    }
+
     final sameQueue =
         _isSameQueue(songs) && _player.sequence.length == songs.length;
 
@@ -505,10 +549,11 @@ class SpotixAudioHandler extends BaseAudioHandler
       _emitState(
         _state.copyWith(
           currentIndex: initialIndex,
-          duration: songs[initialIndex].duration,
+          duration: targetSong.duration,
           position: Duration.zero,
           sourcePlaylistId: sourcePlaylistId,
           clearSourcePlaylist: sourcePlaylistId == null,
+          isLoadingTrack: false,
         ),
       );
       _onTrackChanged(initialIndex);
@@ -524,10 +569,11 @@ class SpotixAudioHandler extends BaseAudioHandler
       _state.copyWith(
         queue: List.unmodifiable(songs),
         currentIndex: initialIndex,
-        duration: songs[initialIndex].duration,
+        duration: targetSong.duration,
         position: Duration.zero,
         sourcePlaylistId: sourcePlaylistId,
         clearSourcePlaylist: sourcePlaylistId == null,
+        isLoadingTrack: false,
       ),
     );
     _onTrackChanged(initialIndex);
@@ -549,6 +595,112 @@ class SpotixAudioHandler extends BaseAudioHandler
     unawaited(_player.play());
   }
 
+  Uri? _validHttpUri(String? raw) {
+    if (raw == null) return null;
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null || !uri.hasScheme || !uri.hasAuthority) return null;
+    return uri;
+  }
+
+  Future<void> _playYoutubeFromQueue(
+    List<SongEntity> songs,
+    int initialIndex,
+  ) async {
+    final song = songs[initialIndex];
+    final videoId = song.youtubeVideoId?.trim();
+    if (videoId == null ||
+        videoId.isEmpty ||
+        onResolveYoutubeStreamUrls == null) {
+      return;
+    }
+
+    _trackedSongId = null;
+    _hasCountedCurrentPlay = false;
+    _accumulatedPlayDuration = Duration.zero;
+    _playSegmentStartedAt = null;
+
+    final mediaItems = songs
+        .map((s) => _songToMediaItem(s, artUri: _validHttpUri(s.thumbnailUrl)))
+        .toList();
+    queue.add(mediaItems);
+
+    _emitState(
+      _state.copyWith(
+        queue: List.unmodifiable(songs),
+        currentIndex: initialIndex,
+        duration: song.duration,
+        position: Duration.zero,
+        clearSourcePlaylist: true,
+        isLoadingTrack: true,
+      ),
+    );
+    _onTrackChanged(initialIndex);
+
+    try {
+      final cachedUrl = _youtubeStreamCache[videoId];
+      final candidateUrls = (cachedUrl != null && cachedUrl.isNotEmpty)
+          ? [cachedUrl, ...(await onResolveYoutubeStreamUrls!(videoId)).where((u) => u != cachedUrl)]
+          : await onResolveYoutubeStreamUrls!(videoId);
+
+      if (_state.currentSong?.youtubeVideoId != videoId) return;
+
+      final item = mediaItems[initialIndex];
+      Object? lastPlaybackError;
+
+      for (final url in candidateUrls) {
+        final parsedUri = _validHttpUri(url);
+        if (parsedUri == null) continue;
+        if (_state.currentSong?.youtubeVideoId != videoId) return;
+
+        try {
+          await _player.setAudioSources(
+            [AudioSource.uri(parsedUri, tag: item)],
+            initialIndex: 0,
+            initialPosition: Duration.zero,
+          );
+
+          if (_state.currentSong?.youtubeVideoId != videoId) return;
+          _youtubeStreamCache[videoId] = url;
+          _emitState(_state.copyWith(isLoadingTrack: false));
+          unawaited(_player.play());
+          return;
+        } on PlayerException catch (e) {
+          lastPlaybackError = e;
+          _youtubeStreamCache.remove(videoId);
+          debugPrint(
+            'Spotix YouTube retry (PlayerException) videoId=$videoId: $e',
+          );
+        } on PlayerInterruptedException catch (e) {
+          lastPlaybackError = e;
+          _youtubeStreamCache.remove(videoId);
+          debugPrint(
+            'Spotix YouTube retry (PlayerInterruptedException) videoId=$videoId: $e',
+          );
+        } catch (e) {
+          lastPlaybackError = e;
+          _youtubeStreamCache.remove(videoId);
+          debugPrint('Spotix YouTube retry videoId=$videoId: $e');
+        }
+      }
+
+      debugPrint(
+        'Spotix YouTube failed all URLs (videoId=$videoId): $lastPlaybackError',
+      );
+      if (_state.currentSong?.youtubeVideoId == videoId) {
+        _emitState(_state.copyWith(isLoadingTrack: false));
+      }
+      throw Exception('No se pudo reproducir esta versión, prueba otra.');
+    } catch (e) {
+      debugPrint('Spotix YouTube playback error (videoId=$videoId): $e');
+      if (_state.currentSong?.youtubeVideoId == videoId) {
+        _emitState(_state.copyWith(isLoadingTrack: false));
+      }
+      rethrow;
+    }
+  }
+
   @override
   Future<void> play() => _player.play();
 
@@ -560,6 +712,13 @@ class SpotixAudioHandler extends BaseAudioHandler
 
   @override
   Future<void> skipToNext() async {
+    if (_state.currentSong != null && !_state.currentSong!.isLocal) {
+      if (_state.queue.isEmpty) return;
+      final nextIndex = (_state.currentIndex + 1) % _state.queue.length;
+      await setQueueAndPlay(_state.queue, nextIndex);
+      return;
+    }
+
     if (_player.hasNext) {
       await _player.seekToNext();
       if (!_player.playing) unawaited(_player.play());
@@ -575,6 +734,14 @@ class SpotixAudioHandler extends BaseAudioHandler
       await _player.seek(Duration.zero);
       return;
     }
+    if (_state.currentSong != null && !_state.currentSong!.isLocal) {
+      if (_state.queue.isEmpty) return;
+      final prevIndex =
+          (_state.currentIndex - 1 + _state.queue.length) % _state.queue.length;
+      await setQueueAndPlay(_state.queue, prevIndex);
+      return;
+    }
+
     if (_player.hasPrevious) {
       await _player.seekToPrevious();
       if (!_player.playing) unawaited(_player.play());

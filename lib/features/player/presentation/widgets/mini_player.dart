@@ -20,6 +20,9 @@ class MiniPlayer extends ConsumerWidget {
     final isPlaying = ref.watch(
       playerControllerProvider.select((s) => s.isPlaying),
     );
+    final isLoadingTrack = ref.watch(
+      playerControllerProvider.select((s) => s.isLoadingTrack),
+    );
     final dominantColor = ref.watch(
       playerControllerProvider.select((s) => s.dominantColor),
     );
@@ -55,6 +58,7 @@ class MiniPlayer extends ConsumerWidget {
                       children: [
                         SongArtwork(
                           songId: song.id,
+                          imageUrl: song.thumbnailUrl,
                           size: 40,
                           borderRadius: 4,
                         ),
@@ -89,54 +93,74 @@ class MiniPlayer extends ConsumerWidget {
                             ],
                           ),
                         ),
-                        IconButton(
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(
-                            minWidth: 36,
-                            minHeight: 36,
+                        if (song.isLocal)
+                          IconButton(
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 36,
+                              minHeight: 36,
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(
+                              isFavorite
+                                  ? Icons.favorite_rounded
+                                  : Icons.favorite_border_rounded,
+                              color: isFavorite
+                                  ? AppColors.primary
+                                  : AppColors.textPrimary,
+                              size: 20,
+                            ),
+                            onPressed: () {
+                              ref
+                                  .read(favoriteIdsProvider.notifier)
+                                  .toggleFavorite(song.id);
+                            },
                           ),
-                          visualDensity: VisualDensity.compact,
-                          icon: Icon(
-                            isFavorite
-                                ? Icons.favorite_rounded
-                                : Icons.favorite_border_rounded,
-                            color: isFavorite
-                                ? AppColors.primary
-                                : AppColors.textPrimary,
-                            size: 20,
+                        if (isLoadingTrack)
+                          const SizedBox(
+                            width: 38,
+                            height: 38,
+                            child: Center(
+                              child: SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ),
+                          )
+                        else
+                          IconButton(
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 38,
+                              minHeight: 38,
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(
+                              isPlaying
+                                  ? Icons.pause_rounded
+                                  : Icons.play_arrow_rounded,
+                              color: AppColors.textPrimary,
+                              size: 26,
+                            ),
+                            onPressed: () {
+                              ref
+                                  .read(playerControllerProvider.notifier)
+                                  .togglePlayPause();
+                            },
                           ),
-                          onPressed: () {
-                            ref
-                                .read(favoriteIdsProvider.notifier)
-                                .toggleFavorite(song.id);
-                          },
-                        ),
-                        IconButton(
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(
-                            minWidth: 38,
-                            minHeight: 38,
-                          ),
-                          visualDensity: VisualDensity.compact,
-                          icon: Icon(
-                            isPlaying
-                                ? Icons.pause_rounded
-                                : Icons.play_arrow_rounded,
-                            color: AppColors.textPrimary,
-                            size: 26,
-                          ),
-                          onPressed: () {
-                            ref
-                                .read(playerControllerProvider.notifier)
-                                .togglePlayPause();
-                          },
-                        ),
                       ],
                     ),
                   ),
                 ),
                 RepaintBoundary(
-                  child: _MiniPlayerProgressBar(duration: duration),
+                  child: _MiniPlayerProgressBar(
+                    duration: duration,
+                    isLoading: isLoadingTrack,
+                  ),
                 ),
               ],
             ),
@@ -148,12 +172,24 @@ class MiniPlayer extends ConsumerWidget {
 }
 
 class _MiniPlayerProgressBar extends ConsumerWidget {
-  const _MiniPlayerProgressBar({required this.duration});
+  const _MiniPlayerProgressBar({
+    required this.duration,
+    required this.isLoading,
+  });
 
   final Duration duration;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (isLoading) {
+      return const LinearProgressIndicator(
+        minHeight: 2,
+        backgroundColor: Colors.white12,
+        valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+      );
+    }
+
     final position = ref.watch(playerPositionStreamProvider).value ??
         Duration.zero;
     final durationMs = duration.inMilliseconds;

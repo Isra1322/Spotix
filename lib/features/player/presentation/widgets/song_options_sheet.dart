@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/song_artwork.dart';
@@ -112,7 +113,12 @@ class SongOptionsBottomSheet extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
             child: Row(
               children: [
-                SongArtwork(songId: song.id, size: 48, borderRadius: 6),
+                SongArtwork(
+                  songId: song.id,
+                  imageUrl: song.thumbnailUrl,
+                  size: 48,
+                  borderRadius: 6,
+                ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -154,116 +160,129 @@ class SongOptionsBottomSheet extends ConsumerWidget {
               'Compartir',
               style: TextStyle(color: AppColors.textPrimary),
             ),
-            onTap: () {
+            onTap: () async {
               Navigator.of(context).pop();
+              if (!song.isLocal && song.youtubeVideoId != null) {
+                try {
+                  await SharePlus.instance.share(
+                    ShareParams(
+                      text:
+                          '${song.title} - ${song.artist}\nhttps://www.youtube.com/watch?v=${song.youtubeVideoId}',
+                    ),
+                  );
+                } catch (_) {}
+                return;
+              }
               if (parentContext.mounted) {
                 showShareSongSheet(parentContext, ref, song);
               }
             },
           ),
-          ListTile(
-            leading: const Icon(
-              Icons.add_circle_outline,
-              color: AppColors.textPrimary,
-            ),
-            title: const Text(
-              'Agregar a playlist',
-              style: TextStyle(color: AppColors.textPrimary),
-            ),
-            onTap: () {
-              Navigator.of(context).pop();
-              if (parentContext.mounted) {
-                showAddToPlaylistSheet(parentContext, ref, song);
-              }
-            },
-          ),
-          if (playlistId != null)
+          if (song.isLocal) ...[
             ListTile(
               leading: const Icon(
-                Icons.remove_circle_outline,
+                Icons.add_circle_outline,
                 color: AppColors.textPrimary,
               ),
               title: const Text(
-                'Eliminar de esta playlist',
+                'Agregar a playlist',
                 style: TextStyle(color: AppColors.textPrimary),
               ),
-              onTap: () async {
+              onTap: () {
                 Navigator.of(context).pop();
-                await ref
-                    .read(playlistsProvider.notifier)
-                    .removeSongFromPlaylist(playlistId!, song.id);
                 if (parentContext.mounted) {
-                  ScaffoldMessenger.of(parentContext).showSnackBar(
-                    const SnackBar(
-                      content: Text('Canción eliminada de la playlist'),
-                    ),
-                  );
-                }
-              },
-            )
-          else if (isFavorite)
-            ListTile(
-              leading: const Icon(
-                Icons.remove_circle_outline,
-                color: AppColors.textPrimary,
-              ),
-              title: const Text(
-                'Quitar de tus me gusta',
-                style: TextStyle(color: AppColors.textPrimary),
-              ),
-              onTap: () async {
-                Navigator.of(context).pop();
-                await ref
-                    .read(favoriteIdsProvider.notifier)
-                    .toggleFavorite(song.id);
-                if (parentContext.mounted) {
-                  ScaffoldMessenger.of(parentContext).showSnackBar(
-                    const SnackBar(
-                      content: Text('Quitada de tus me gusta'),
-                    ),
-                  );
+                  showAddToPlaylistSheet(parentContext, ref, song);
                 }
               },
             ),
-          ListTile(
-            leading: const Icon(
-              Icons.image_outlined,
-              color: AppColors.textPrimary,
-            ),
-            title: const Text(
-              'Cambiar portada',
-              style: TextStyle(color: AppColors.textPrimary),
-            ),
-            onTap: () => _changeArtwork(context, ref),
-          ),
-          if (hasCustomArtwork)
+            if (playlistId != null)
+              ListTile(
+                leading: const Icon(
+                  Icons.remove_circle_outline,
+                  color: AppColors.textPrimary,
+                ),
+                title: const Text(
+                  'Eliminar de esta playlist',
+                  style: TextStyle(color: AppColors.textPrimary),
+                ),
+                onTap: () async {
+                  Navigator.of(context).pop();
+                  await ref
+                      .read(playlistsProvider.notifier)
+                      .removeSongFromPlaylist(playlistId!, song.id);
+                  if (parentContext.mounted) {
+                    ScaffoldMessenger.of(parentContext).showSnackBar(
+                      const SnackBar(
+                        content: Text('Canción eliminada de la playlist'),
+                      ),
+                    );
+                  }
+                },
+              )
+            else if (isFavorite)
+              ListTile(
+                leading: const Icon(
+                  Icons.remove_circle_outline,
+                  color: AppColors.textPrimary,
+                ),
+                title: const Text(
+                  'Quitar de tus me gusta',
+                  style: TextStyle(color: AppColors.textPrimary),
+                ),
+                onTap: () async {
+                  Navigator.of(context).pop();
+                  await ref
+                      .read(favoriteIdsProvider.notifier)
+                      .toggleFavorite(song.id);
+                  if (parentContext.mounted) {
+                    ScaffoldMessenger.of(parentContext).showSnackBar(
+                      const SnackBar(
+                        content: Text('Quitada de tus me gusta'),
+                      ),
+                    );
+                  }
+                },
+              ),
             ListTile(
               leading: const Icon(
-                Icons.restore,
+                Icons.image_outlined,
                 color: AppColors.textPrimary,
               ),
               title: const Text(
-                'Restaurar portada original',
+                'Cambiar portada',
                 style: TextStyle(color: AppColors.textPrimary),
               ),
-              onTap: () => _restoreArtwork(context, ref),
+              onTap: () => _changeArtwork(context, ref),
             ),
-          ListTile(
-            leading: const Icon(
-              Icons.delete_outline,
-              color: AppColors.error,
+            if (hasCustomArtwork)
+              ListTile(
+                leading: const Icon(
+                  Icons.restore,
+                  color: AppColors.textPrimary,
+                ),
+                title: const Text(
+                  'Restaurar portada original',
+                  style: TextStyle(color: AppColors.textPrimary),
+                ),
+                onTap: () => _restoreArtwork(context, ref),
+              ),
+            ListTile(
+              leading: const Icon(
+                Icons.delete_outline,
+                color: AppColors.error,
+              ),
+              title: const Text(
+                'Eliminar del dispositivo',
+                style: TextStyle(color: AppColors.error),
+              ),
+              onTap: () {
+                Navigator.of(context).pop();
+                if (parentContext.mounted) {
+                  confirmAndDeleteSong(parentContext, ref, song);
+                }
+              },
             ),
-            title: const Text(
-              'Eliminar del dispositivo',
-              style: TextStyle(color: AppColors.error),
-            ),
-            onTap: () {
-              Navigator.of(context).pop();
-              if (parentContext.mounted) {
-                confirmAndDeleteSong(parentContext, ref, song);
-              }
-            },
-          ),
+          ],
           const SizedBox(height: 8),
         ],
       ),

@@ -16,6 +16,7 @@ class SongTile extends StatelessWidget {
     this.onAddToPlaylist,
     this.onRemoveFromPlaylist,
     this.onDeleteFromDevice,
+    this.trailingAction,
     this.subtitleSuffix,
   });
 
@@ -27,6 +28,7 @@ class SongTile extends StatelessWidget {
   final VoidCallback? onAddToPlaylist;
   final VoidCallback? onRemoveFromPlaylist;
   final VoidCallback? onDeleteFromDevice;
+  final Widget? trailingAction;
   final String? subtitleSuffix;
 
   @override
@@ -40,6 +42,7 @@ class SongTile extends StatelessWidget {
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       leading: SongArtwork(
         songId: song.id,
+        imageUrl: song.thumbnailUrl,
         size: 48,
         isCircular: true,
       ),
@@ -65,6 +68,7 @@ class SongTile extends StatelessWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          ?trailingAction,
           if (onToggleFavorite != null)
             IconButton(
               icon: Icon(
