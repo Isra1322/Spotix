@@ -9,6 +9,7 @@ Future<void> showSleepTimerSheet(BuildContext context) {
     context: context,
     backgroundColor: const Color(0xFF1E1E1E),
     isScrollControlled: true,
+    useSafeArea: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
     ),
@@ -70,10 +71,19 @@ class SleepTimerSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final timerState = ref.watch(sleepTimerProvider);
+    final mediaQuery = MediaQuery.of(context);
+    final bottomPadding =
+        mediaQuery.viewInsets.bottom + mediaQuery.padding.bottom + 12;
 
-    return SafeArea(
-      child: SingleChildScrollView(
-        child: Column(
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: mediaQuery.size.height * 0.85,
+      ),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.only(bottom: bottomPadding),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(height: 10),
@@ -186,6 +196,7 @@ class SleepTimerSheet extends ConsumerWidget {
             ],
             const SizedBox(height: 8),
           ],
+        ),
         ),
       ),
     );

@@ -16,7 +16,7 @@ Future<void> main() async {
     audioHandler = await AudioService.init<SpotixAudioHandler>(
       builder: () => SpotixAudioHandler(),
       config: const AudioServiceConfig(
-        androidNotificationChannelId: 'com.example.spotix.channel.audio',
+        androidNotificationChannelId: 'com.example.spotix.channel.audio.v2',
         androidNotificationChannelName: 'Spotix Reproductor',
         androidNotificationIcon: 'drawable/ic_stat_spotix',
         androidNotificationOngoing: false,

@@ -35,7 +35,8 @@ class SpotixAudioHandler extends BaseAudioHandler
   }
 
   static const String actionToggleFavorite = 'toggle_favorite';
-  static const String actionCycleRepeat = 'cycle_repeat';
+  static const String actionToggleShuffle = 'toggle_shuffle';
+  static const String actionToggleRepeat = 'toggle_repeat';
 
   final AudioPlayer _player;
   final OnAudioQuery _audioQuery;
@@ -117,6 +118,7 @@ class SpotixAudioHandler extends BaseAudioHandler
     _subscriptions.add(
       _player.shuffleModeEnabledStream.listen((enabled) {
         _emitState(_state.copyWith(isShuffleEnabled: enabled));
+        _reBroadcastCurrentState();
       }),
     );
 
@@ -454,22 +456,32 @@ class SpotixAudioHandler extends BaseAudioHandler
     );
   }
 
+  MediaControl _buildShuffleControl(bool isShuffleEnabled) {
+    return MediaControl.custom(
+      androidIcon: isShuffleEnabled
+          ? 'drawable/ic_action_shuffle_on'
+          : 'drawable/ic_action_shuffle_off',
+      label: isShuffleEnabled ? 'Aleatorio: activado' : 'Aleatorio: desactivado',
+      name: actionToggleShuffle,
+    );
+  }
+
   MediaControl _buildRepeatControl(RepeatModeOption repeatMode) {
     return switch (repeatMode) {
       RepeatModeOption.off => MediaControl.custom(
           androidIcon: 'drawable/ic_action_repeat_off',
           label: 'Repetir: desactivado',
-          name: actionCycleRepeat,
+          name: actionToggleRepeat,
         ),
       RepeatModeOption.all => MediaControl.custom(
           androidIcon: 'drawable/ic_action_repeat_all',
           label: 'Repetir: todo',
-          name: actionCycleRepeat,
+          name: actionToggleRepeat,
         ),
       RepeatModeOption.one => MediaControl.custom(
           androidIcon: 'drawable/ic_action_repeat_one',
           label: 'Repetir: una',
-          name: actionCycleRepeat,
+          name: actionToggleRepeat,
         ),
     };
   }
@@ -479,33 +491,34 @@ class SpotixAudioHandler extends BaseAudioHandler
     final currentSongId = _state.currentSong?.id;
     final isFavorite =
         currentSongId != null && _favoriteIds.contains(currentSongId);
+    final mappedProcessingState = switch (_player.processingState) {
+      ProcessingState.idle =>
+        playing ? AudioProcessingState.ready : AudioProcessingState.idle,
+      ProcessingState.loading => AudioProcessingState.loading,
+      ProcessingState.buffering => AudioProcessingState.buffering,
+      ProcessingState.ready => AudioProcessingState.ready,
+      ProcessingState.completed => AudioProcessingState.completed,
+    };
 
     playbackState.add(
       playbackState.value.copyWith(
         controls: [
-          _buildFavoriteControl(isFavorite),
           MediaControl.skipToPrevious,
           if (playing) MediaControl.pause else MediaControl.play,
           MediaControl.skipToNext,
+          _buildFavoriteControl(isFavorite),
+          _buildShuffleControl(_state.isShuffleEnabled),
           _buildRepeatControl(_state.repeatMode),
         ],
         systemActions: const {
-          MediaAction.seek,
-          MediaAction.seekForward,
-          MediaAction.seekBackward,
           MediaAction.play,
           MediaAction.pause,
+          MediaAction.seek,
           MediaAction.skipToNext,
           MediaAction.skipToPrevious,
         },
-        androidCompactActionIndices: const [1, 2, 3],
-        processingState: switch (_player.processingState) {
-          ProcessingState.idle => AudioProcessingState.idle,
-          ProcessingState.loading => AudioProcessingState.loading,
-          ProcessingState.buffering => AudioProcessingState.buffering,
-          ProcessingState.ready => AudioProcessingState.ready,
-          ProcessingState.completed => AudioProcessingState.completed,
-        },
+        androidCompactActionIndices: const [0, 1, 2],
+        processingState: mappedProcessingState,
         playing: playing,
         updatePosition: _player.position,
         bufferedPosition: _player.bufferedPosition,
@@ -538,8 +551,15 @@ class SpotixAudioHandler extends BaseAudioHandler
       return null;
     }
 
-    if (name == actionCycleRepeat) {
+    if (name == actionToggleShuffle) {
+      await toggleShuffle();
+      _reBroadcastCurrentState();
+      return null;
+    }
+
+    if (name == actionToggleRepeat || name == 'cycle_repeat') {
       await cycleRepeatMode();
+      _reBroadcastCurrentState();
       return null;
     }
 
