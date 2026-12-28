@@ -199,6 +199,7 @@ class LibraryPage extends ConsumerWidget {
                         final confirmed = await showDialog<bool>(
                           context: context,
                           builder: (dialogContext) => AlertDialog(
+                            scrollable: true,
                             title: const Text('Eliminar playlist'),
                             content: Text(
                               '¿Seguro que quieres eliminar "${playlist.name}"?',

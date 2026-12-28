@@ -26,6 +26,7 @@ class PlaylistDetailPage extends ConsumerWidget {
     );
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         title: Text(playlist?.name ?? 'Playlist'),
         actions: [

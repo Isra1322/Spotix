@@ -23,6 +23,7 @@ class MostPlayedPage extends ConsumerWidget {
     final songs = rankedSongs.map((e) => e.song).toList();
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         title: const Text('Más escuchadas'),
         actions: [

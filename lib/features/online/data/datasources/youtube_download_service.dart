@@ -267,22 +267,36 @@ class YoutubeDownloadServiceImpl implements YoutubeDownloadService {
           continue;
         }
 
-        // Download thumbnail & save audio in parallel
-        final thumbFuture = _downloadThumbnailTemp(
+        // Download thumbnail, embed tags into tempFile, then save to MediaStore
+        final thumbPath = await _downloadThumbnailTemp(
           song.thumbnailUrl,
           videoId,
           tempDir,
         );
-        final saveFuture = _saveToDeviceLibrary(
+
+        if (Platform.isAndroid) {
+          try {
+            await _mediaStoreChannel.invokeMethod<bool>(
+              'writeAudioTags',
+              <String, dynamic>{
+                'path': tempFile.path,
+                'title': cleaned.title,
+                'artist': cleaned.artist,
+                'coverPath': ?thumbPath,
+              },
+            );
+          } catch (e) {
+            debugPrint('Spotix writeAudioTags skipped ($videoId): $e');
+          }
+        }
+
+        final saved = await _saveToDeviceLibrary(
           tempFile: tempFile,
           fileName: fileName,
           title: cleaned.title,
           artist: cleaned.artist,
           mimeType: format.mimeType,
         );
-
-        final saved = await saveFuture;
-        final thumbPath = await thumbFuture;
 
         onProgress?.call(1.0);
         return YoutubeDownloadResult(

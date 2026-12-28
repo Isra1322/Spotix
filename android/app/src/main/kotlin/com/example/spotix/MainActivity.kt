@@ -6,19 +6,33 @@ import android.content.ActivityNotFoundException
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.MediaScannerConnection
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.util.Log
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import org.jaudiotagger.audio.AudioFileIO
+import org.jaudiotagger.tag.FieldKey
+import org.jaudiotagger.tag.TagOptionSingleton
+import org.jaudiotagger.tag.images.AndroidArtwork
+import org.jaudiotagger.tag.images.ArtworkFactory
+import org.jaudiotagger.tag.mp4.Mp4Tag
+import org.jaudiotagger.tag.mp4.field.Mp4TagCoverField
+import org.jaudiotagger.tag.reference.PictureTypes
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.util.concurrent.Executors
 
 class MainActivity : AudioServiceActivity() {
@@ -28,9 +42,20 @@ class MainActivity : AudioServiceActivity() {
         private const val SHARE_CHANNEL = "com.example.spotix/share"
         private const val NEWPIPE_CHANNEL = "com.example.spotix/newpipe"
         private const val DELETE_REQUEST_CODE = 10042
+        private const val WRITE_REQUEST_CODE = 10043
     }
 
+    private data class PendingWriteRequest(
+        val tempFile: File,
+        val uri: Uri,
+        val originalPath: String?,
+        val title: String?,
+        val artist: String?,
+        val result: MethodChannel.Result,
+    )
+
     private var pendingDeleteResult: MethodChannel.Result? = null
+    private var pendingWriteRequest: PendingWriteRequest? = null
     private val newPipeExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -84,6 +109,25 @@ class MainActivity : AudioServiceActivity() {
                             title = title,
                             artist = artist,
                             mimeType = mimeType,
+                            result = result,
+                        )
+                    }
+                    "writeAudioTags" -> {
+                        val path = call.argument<String>("path")
+                        val songId = call.argument<Number>("songId")?.toLong()
+                        val title = call.argument<String>("title")
+                        val artist = call.argument<String>("artist")
+                        val coverPath = call.argument<String>("coverPath")
+                        if (path.isNullOrBlank() && songId == null) {
+                            result.error("INVALID_ARGS", "Missing path or songId", null)
+                            return@setMethodCallHandler
+                        }
+                        handleWriteAudioTags(
+                            path = path,
+                            songId = songId,
+                            title = title,
+                            artist = artist,
+                            coverPath = coverPath,
                             result = result,
                         )
                     }
@@ -435,10 +479,370 @@ class MainActivity : AudioServiceActivity() {
         }
     }
 
+    private fun encodeCoverToJpegBytes(coverFile: File): ByteArray? {
+        val originalBitmap = BitmapFactory.decodeFile(coverFile.absolutePath) ?: return null
+        val maxSide = 500
+        val width = originalBitmap.width
+        val height = originalBitmap.height
+
+        val scaledBitmap = if (width > maxSide || height > maxSide) {
+            val scale = maxSide.toFloat() / maxOf(width, height).toFloat()
+            val targetWidth = (width * scale).toInt().coerceAtLeast(1)
+            val targetHeight = (height * scale).toInt().coerceAtLeast(1)
+            Bitmap.createScaledBitmap(originalBitmap, targetWidth, targetHeight, true)
+        } else {
+            originalBitmap
+        }
+
+        return try {
+            val baos = ByteArrayOutputStream()
+            scaledBitmap.compress(Bitmap.CompressFormat.JPEG, 78, baos)
+            baos.toByteArray()
+        } finally {
+            if (scaledBitmap !== originalBitmap) {
+                scaledBitmap.recycle()
+            }
+            originalBitmap.recycle()
+        }
+    }
+
+    private fun writeTagsToFile(
+        file: File,
+        title: String?,
+        artist: String?,
+        coverPath: String?,
+    ) {
+        TagOptionSingleton.getInstance().isAndroid = true
+        val audioFile = AudioFileIO.read(file)
+        val tag = audioFile.tagOrCreateAndSetDefault
+
+        if (!title.isNullOrBlank()) {
+            val trimmedTitle = title.trim()
+            tag.setField(FieldKey.TITLE, trimmedTitle)
+            if (tag.getFirst(FieldKey.ALBUM).isNullOrBlank()) {
+                tag.setField(FieldKey.ALBUM, trimmedTitle)
+            }
+        }
+        if (!artist.isNullOrBlank()) {
+            tag.setField(FieldKey.ARTIST, artist.trim())
+        }
+        if (!coverPath.isNullOrBlank()) {
+            val coverFile = File(coverPath)
+            if (coverFile.exists()) {
+                try {
+                    val jpegBytes = encodeCoverToJpegBytes(coverFile)
+                    if (jpegBytes != null && jpegBytes.isNotEmpty()) {
+                        tag.deleteArtworkField()
+                        if (tag is Mp4Tag) {
+                            tag.setField(Mp4TagCoverField(jpegBytes))
+                        } else {
+                            val artwork = AndroidArtwork().apply {
+                                binaryData = jpegBytes
+                                mimeType = "image/jpeg"
+                                pictureType = PictureTypes.DEFAULT_ID
+                            }
+                            tag.setField(artwork)
+                        }
+                        Log.d(
+                            "SpotixTags",
+                            "Embedded JPEG artwork (${jpegBytes.size} bytes) into ${file.name} (tagClass=${tag.javaClass.simpleName})",
+                        )
+                    } else {
+                        Log.w("SpotixTags", "Failed to decode cover image: $coverPath")
+                    }
+                } catch (e: Exception) {
+                    Log.e("SpotixTags", "Error embedding artwork into ${file.name}: ${e.message}", e)
+                }
+            }
+        }
+        audioFile.commit()
+
+        try {
+            val verifyAudio = AudioFileIO.read(file)
+            val firstArt = verifyAudio.tag?.firstArtwork
+            Log.d(
+                "SpotixTags",
+                "Verify commit: file=${file.name} ext=${file.extension} " +
+                    "firstArtworkNull=${firstArt == null} " +
+                    "artBytes=${firstArt?.binaryData?.size ?: 0}",
+            )
+        } catch (e: Exception) {
+            Log.w("SpotixTags", "Verify read failed for ${file.name}: ${e.message}")
+        }
+    }
+
+    private fun handleWriteAudioTags(
+        path: String?,
+        songId: Long?,
+        title: String?,
+        artist: String?,
+        coverPath: String?,
+        result: MethodChannel.Result,
+    ) {
+        Log.d(
+            "SpotixTags",
+            "handleWriteAudioTags: songId=$songId path=$path coverPath=$coverPath title=$title artist=$artist",
+        )
+        newPipeExecutor.execute {
+            // Case 1: Direct file tagging (e.g. temp file in app cache before saving to MediaStore)
+            if (songId == null) {
+                val targetFile = path?.let { File(it) }
+                if (targetFile == null || !targetFile.exists()) {
+                    mainHandler.post {
+                        result.error("FILE_NOT_FOUND", "Audio file not found", null)
+                    }
+                    return@execute
+                }
+                try {
+                    writeTagsToFile(targetFile, title, artist, coverPath)
+                    mainHandler.post { result.success(true) }
+                } catch (e: Exception) {
+                    mainHandler.post {
+                        result.error("TAG_ERROR", e.message ?: e.javaClass.simpleName, null)
+                    }
+                }
+                return@execute
+            }
+
+            // Case 2: Existing MediaStore song (may require Scoped Storage write permission)
+            val uri = ContentUris.withAppendedId(
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                songId,
+            )
+            val ext = path?.substringAfterLast('.', "")?.takeIf { it.isNotBlank() } ?: "m4a"
+            val tempTaggedFile = File(cacheDir, "spotix_tag_${songId}_${System.currentTimeMillis()}.$ext")
+
+            try {
+                val copied = contentResolver.openInputStream(uri)?.use { input ->
+                    tempTaggedFile.outputStream().use { out -> input.copyTo(out) }
+                    true
+                } ?: false
+
+                if (!copied && !path.isNullOrBlank() && File(path).exists()) {
+                    File(path).copyTo(tempTaggedFile, overwrite = true)
+                }
+
+                if (!tempTaggedFile.exists() || tempTaggedFile.length() == 0L) {
+                    tempTaggedFile.delete()
+                    mainHandler.post {
+                        result.error("FILE_NOT_FOUND", "Could not read audio file", null)
+                    }
+                    return@execute
+                }
+
+                writeTagsToFile(tempTaggedFile, title, artist, coverPath)
+
+                try {
+                    commitTempTaggedFileToMediaStore(
+                        tempFile = tempTaggedFile,
+                        uri = uri,
+                        originalPath = path,
+                        title = title,
+                        artist = artist,
+                        result = result,
+                    )
+                } catch (securityEx: SecurityException) {
+                    if (pendingWriteRequest != null) {
+                        tempTaggedFile.delete()
+                        mainHandler.post {
+                            result.error("BUSY", "Another write request is in progress", null)
+                        }
+                        return@execute
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        val pendingIntent = MediaStore.createWriteRequest(
+                            contentResolver,
+                            listOf(uri),
+                        )
+                        pendingWriteRequest = PendingWriteRequest(
+                            tempFile = tempTaggedFile,
+                            uri = uri,
+                            originalPath = path,
+                            title = title,
+                            artist = artist,
+                            result = result,
+                        )
+                        mainHandler.post {
+                            startIntentSenderForResult(
+                                pendingIntent.intentSender,
+                                WRITE_REQUEST_CODE,
+                                null,
+                                0,
+                                0,
+                                0,
+                            )
+                        }
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                        securityEx is RecoverableSecurityException
+                    ) {
+                        pendingWriteRequest = PendingWriteRequest(
+                            tempFile = tempTaggedFile,
+                            uri = uri,
+                            originalPath = path,
+                            title = title,
+                            artist = artist,
+                            result = result,
+                        )
+                        mainHandler.post {
+                            startIntentSenderForResult(
+                                securityEx.userAction.actionIntent.intentSender,
+                                WRITE_REQUEST_CODE,
+                                null,
+                                0,
+                                0,
+                                0,
+                            )
+                        }
+                    } else {
+                        tempTaggedFile.delete()
+                        mainHandler.post {
+                            result.error("SECURITY_ERROR", securityEx.message, null)
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                tempTaggedFile.delete()
+                mainHandler.post {
+                    result.error("TAG_ERROR", e.message ?: e.javaClass.simpleName, null)
+                }
+            }
+        }
+    }
+
+    private fun commitTempTaggedFileToMediaStore(
+        tempFile: File,
+        uri: Uri,
+        originalPath: String?,
+        title: String?,
+        artist: String?,
+        result: MethodChannel.Result,
+    ) {
+        val pfd = contentResolver.openFileDescriptor(uri, "rwt")
+            ?: throw IllegalStateException("Failed to open ParcelFileDescriptor for $uri")
+
+        pfd.use { descriptor ->
+            FileOutputStream(descriptor.fileDescriptor).use { out ->
+                out.channel.truncate(0)
+                tempFile.inputStream().use { input ->
+                    input.copyTo(out)
+                }
+                out.fd.sync()
+            }
+        }
+        Log.d("SpotixTags", "Committed ${tempFile.length()} bytes to $uri")
+
+        val committedSize = tempFile.length()
+        val values = ContentValues().apply {
+            if (!title.isNullOrBlank()) {
+                put(MediaStore.Audio.Media.TITLE, title.trim())
+                put(MediaStore.Audio.Media.ALBUM, title.trim())
+            }
+            if (!artist.isNullOrBlank()) put(MediaStore.Audio.Media.ARTIST, artist.trim())
+            put(MediaStore.MediaColumns.DATE_MODIFIED, System.currentTimeMillis() / 1000L)
+            put(MediaStore.MediaColumns.SIZE, committedSize)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.Audio.Media.IS_PENDING, 0)
+            }
+        }
+        try {
+            contentResolver.update(uri, values, null, null)
+            contentResolver.notifyChange(uri, null)
+        } catch (e: Exception) {
+            Log.w("SpotixTags", "MediaStore update/notify warning for $uri: ${e.message}")
+        }
+
+        tempFile.delete()
+
+        // Verify artwork in the final committed file
+        try {
+            val directFile = originalPath?.let { File(it) }?.takeIf { it.exists() && it.canRead() }
+            if (directFile != null) {
+                val finalAudio = AudioFileIO.read(directFile)
+                val artSize = finalAudio.tag?.firstArtwork?.binaryData?.size ?: 0
+                Log.d(
+                    "SpotixTags",
+                    "Final file verify (direct): path=${directFile.name} artBytes=$artSize",
+                )
+            } else {
+                val ext = originalPath?.substringAfterLast('.', "")?.takeIf { it.isNotBlank() } ?: "m4a"
+                val verifyTmp = File(cacheDir, "spotix_verify_${System.currentTimeMillis()}.$ext")
+                try {
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        verifyTmp.outputStream().use { out -> input.copyTo(out) }
+                    }
+                    if (verifyTmp.exists() && verifyTmp.length() > 0L) {
+                        val finalAudio = AudioFileIO.read(verifyTmp)
+                        val artSize = finalAudio.tag?.firstArtwork?.binaryData?.size ?: 0
+                        Log.d(
+                            "SpotixTags",
+                            "Final file verify (MediaStore uri): uri=$uri artBytes=$artSize",
+                        )
+                    }
+                } finally {
+                    verifyTmp.delete()
+                }
+            }
+        } catch (e: Exception) {
+            Log.w("SpotixTags", "Final file verify warning: ${e.message}")
+        }
+
+        if (!originalPath.isNullOrBlank()) {
+            val ext = originalPath.substringAfterLast('.', "").lowercase()
+            val scanMime = when (ext) {
+                "mp3" -> "audio/mpeg"
+                "flac" -> "audio/flac"
+                "ogg" -> "audio/ogg"
+                "wav" -> "audio/wav"
+                "webm" -> "audio/webm"
+                else -> "audio/mp4"
+            }
+            MediaScannerConnection.scanFile(
+                applicationContext,
+                arrayOf(originalPath),
+                arrayOf(scanMime),
+            ) { scannedPath, scannedUri ->
+                Log.d("SpotixTags", "MediaScanner finished: path=$scannedPath uri=$scannedUri")
+                mainHandler.post { result.success(true) }
+            }
+        } else {
+            mainHandler.post { result.success(true) }
+        }
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (requestCode == DELETE_REQUEST_CODE) {
             pendingDeleteResult?.success(resultCode == Activity.RESULT_OK)
             pendingDeleteResult = null
+            return
+        }
+        if (requestCode == WRITE_REQUEST_CODE) {
+            val pending = pendingWriteRequest
+            pendingWriteRequest = null
+            if (pending == null) return
+
+            if (resultCode != Activity.RESULT_OK) {
+                pending.tempFile.delete()
+                pending.result.success(false)
+                return
+            }
+
+            newPipeExecutor.execute {
+                try {
+                    commitTempTaggedFileToMediaStore(
+                        tempFile = pending.tempFile,
+                        uri = pending.uri,
+                        originalPath = pending.originalPath,
+                        title = pending.title,
+                        artist = pending.artist,
+                        result = pending.result,
+                    )
+                } catch (e: Exception) {
+                    pending.tempFile.delete()
+                    mainHandler.post {
+                        pending.result.error("TAG_ERROR", e.message ?: e.javaClass.simpleName, null)
+                    }
+                }
+            }
             return
         }
         super.onActivityResult(requestCode, resultCode, data)

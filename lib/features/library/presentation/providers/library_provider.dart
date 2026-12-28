@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/widgets/song_artwork.dart';
@@ -163,6 +164,25 @@ class CustomArtworksNotifier extends AsyncNotifier<Map<int, String>> {
     SongArtwork.invalidateCache(songId);
     final current = state.value ?? const <int, String>{};
     state = AsyncData({...current, songId: savedPath});
+
+    final song = ref
+        .read(songsControllerProvider)
+        .value
+        ?.songs
+        .where((s) => s.id == songId)
+        .firstOrNull;
+    final dataPath = song?.dataPath ?? '';
+
+    debugPrint(
+      'Spotix setCustomArtwork: songId=$songId dataPath=$dataPath coverPath=$savedPath',
+    );
+    final embedded = await ref.read(libraryRepositoryProvider).writeAudioTags(
+          songId: songId,
+          dataPath: dataPath,
+          coverPath: savedPath,
+        );
+    debugPrint('Spotix setCustomArtwork writeAudioTags result=$embedded');
+
     return savedPath;
   }
 
@@ -195,6 +215,21 @@ class CustomSongMetadataNotifier
     await ref
         .read(libraryRepositoryProvider)
         .setCustomSongMetadata(songId, trimmedTitle, trimmedArtist);
+
+    final dataPath = ref
+            .read(songsControllerProvider)
+            .value
+            ?.songs
+            .where((s) => s.id == songId)
+            .firstOrNull
+            ?.dataPath ??
+        '';
+    await ref.read(libraryRepositoryProvider).writeAudioTags(
+          songId: songId,
+          dataPath: dataPath,
+          title: trimmedTitle,
+          artist: trimmedArtist,
+        );
 
     final current = state.value ?? const <int, SongMetadataOverride>{};
     state = AsyncData({

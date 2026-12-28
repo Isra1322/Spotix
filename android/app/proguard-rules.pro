@@ -1,5 +1,9 @@
 -dontwarn java.beans.**
 -dontwarn javax.script.**
 -dontwarn jdk.dynalink.**
+-dontwarn java.awt.**
+-dontwarn javax.imageio.**
+-dontwarn javax.swing.**
 -keep class org.mozilla.javascript.** { *; }
 -keep class org.schabi.newpipe.extractor.** { *; }
+-keep class org.jaudiotagger.** { *; }

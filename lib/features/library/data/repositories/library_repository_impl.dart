@@ -79,4 +79,20 @@ class LibraryRepositoryImpl implements LibraryRepository {
   @override
   Future<void> removeCustomSongMetadata(int songId) =>
       _localDataSource.removeCustomSongMetadata(songId);
+
+  @override
+  Future<bool> writeAudioTags({
+    required int songId,
+    required String dataPath,
+    String? title,
+    String? artist,
+    String? coverPath,
+  }) =>
+      _localDataSource.writeAudioTags(
+        songId: songId,
+        dataPath: dataPath,
+        title: title,
+        artist: artist,
+        coverPath: coverPath,
+      );
 }

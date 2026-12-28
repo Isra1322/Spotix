@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
@@ -29,6 +31,13 @@ abstract interface class LibraryLocalDataSource {
   Future<Map<int, SongMetadataOverride>> getCustomSongMetadata();
   Future<void> setCustomSongMetadata(int songId, String title, String artist);
   Future<void> removeCustomSongMetadata(int songId);
+  Future<bool> writeAudioTags({
+    required int songId,
+    required String dataPath,
+    String? title,
+    String? artist,
+    String? coverPath,
+  });
 }
 
 class LibraryLocalDataSourceImpl implements LibraryLocalDataSource {
@@ -348,5 +357,33 @@ class LibraryLocalDataSourceImpl implements LibraryLocalDataSource {
       where: 'song_id = ?',
       whereArgs: [songId],
     );
+  }
+
+  @override
+  Future<bool> writeAudioTags({
+    required int songId,
+    required String dataPath,
+    String? title,
+    String? artist,
+    String? coverPath,
+  }) async {
+    if (!Platform.isAndroid) return false;
+    try {
+      const channel = MethodChannel(AppConstants.mediaStoreChannel);
+      final ok = await channel.invokeMethod<bool>(
+        'writeAudioTags',
+        <String, dynamic>{
+          'songId': songId,
+          if (dataPath.isNotEmpty) 'path': dataPath,
+          'title': ?title,
+          'artist': ?artist,
+          'coverPath': ?coverPath,
+        },
+      );
+      return ok ?? false;
+    } catch (e) {
+      debugPrint('Spotix writeAudioTags failed (songId=$songId): $e');
+      return false;
+    }
   }
 }

@@ -74,6 +74,7 @@ class _EditSongInfoDialogState extends State<_EditSongInfoDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: const Text('Editar información'),
       content: Column(
         mainAxisSize: MainAxisSize.min,

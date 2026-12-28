@@ -14,6 +14,7 @@ Future<void> confirmAndDeleteSong(
     context: context,
     builder: (dialogContext) {
       return AlertDialog(
+        scrollable: true,
         title: const Text('Eliminar del dispositivo'),
         content: Text(
           '¿Seguro que deseas eliminar "${song.title}" de tu dispositivo? Esta acción no se puede deshacer.',

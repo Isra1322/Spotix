@@ -57,6 +57,7 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("net.jthink:jaudiotagger:3.0.1")
 }
 
 tasks.configureEach {

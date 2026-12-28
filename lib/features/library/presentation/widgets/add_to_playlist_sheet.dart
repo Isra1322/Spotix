@@ -260,6 +260,7 @@ Future<String?> showPlaylistNameDialog(
           }
 
           return AlertDialog(
+            scrollable: true,
             title: Text(title),
             content: TextField(
               controller: controller,

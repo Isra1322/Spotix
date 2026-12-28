@@ -53,7 +53,11 @@ class HomePage extends ConsumerWidget {
           SliverAppBar(
             floating: true,
             backgroundColor: AppColors.background,
-            title: Text(_greeting(profile?.name)),
+            title: Text(
+              _greeting(profile?.name),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
             actions: [
               IconButton(
                 icon: const Icon(Icons.refresh_rounded),
@@ -216,12 +220,16 @@ class HomePage extends ConsumerWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    'Canciones recientes',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
+                  const Flexible(
+                    child: Text(
+                      'Canciones recientes',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
                   ),
                   if (songs.isNotEmpty)

@@ -20,6 +20,7 @@ class FavoritesPage extends ConsumerWidget {
     );
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         title: const Text('Tus me gusta'),
         actions: [

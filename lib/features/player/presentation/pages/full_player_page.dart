@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -41,6 +43,7 @@ class FullPlayerPage extends ConsumerWidget {
 
     if (song == null) {
       return Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: AppColors.background,
         appBar: AppBar(backgroundColor: Colors.transparent),
         body: const Center(
@@ -59,6 +62,7 @@ class FullPlayerPage extends ConsumerWidget {
     )!;
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       body: AnimatedContainer(
         duration: const Duration(milliseconds: 450),
         curve: Curves.easeInOut,
@@ -75,103 +79,118 @@ class FullPlayerPage extends ConsumerWidget {
           ),
         ),
         child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-            child: Column(
-              children: [
-                // Top bar
-                Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        size: 32,
-                        color: AppColors.textPrimary,
-                      ),
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                    Expanded(
-                      child: Column(
-                        children: [
-                          Text(
-                            song.isLocal
-                                ? 'REPRODUCIENDO DESDE TU DISPOSITIVO'
-                                : 'REPRODUCIENDO DESDE YOUTUBE',
-                            style: const TextStyle(
-                              fontSize: 10,
-                              letterSpacing: 1.1,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            song.album,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (!song.isLocal)
-                      YoutubeDownloadButton(
-                        song: song,
-                        iconColor: AppColors.textPrimary,
-                      ),
-                    const _SleepTimerActionButton(),
-                    IconButton(
-                      icon: const Icon(
-                        Icons.more_vert,
-                        color: AppColors.textPrimary,
-                      ),
-                      onPressed: () => showSongOptionsSheet(
-                        context,
-                        ref,
-                        song,
-                        playlistId: playerState.sourcePlaylistId,
-                      ),
-                      tooltip: 'Más opciones',
-                    ),
-                  ],
-                ),
+          child: LayoutBuilder(
+            builder: (context, viewportConstraints) {
+              final artSize = math
+                  .min(
+                    viewportConstraints.maxWidth - 48,
+                    viewportConstraints.maxHeight * 0.42,
+                  )
+                  .clamp(150.0, 340.0);
 
-                const Spacer(),
-
-                // Album artwork
-                Hero(
-                  tag: 'player_artwork_${song.id}',
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.45),
-                          blurRadius: 28,
-                          offset: const Offset(0, 14),
-                        ),
-                      ],
-                    ),
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final artSize = constraints.maxWidth.clamp(220.0, 340.0);
-                        return SongArtwork(
-                          songId: song.id,
-                          imageUrl: song.thumbnailUrl,
-                          size: artSize,
-                          borderRadius: 12,
-                          artworkQuality: 600,
-                        );
-                      },
-                    ),
+              return SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: math.max(0.0, viewportConstraints.maxHeight - 16),
                   ),
-                ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                        // Top bar
+                        Row(
+                          children: [
+                            IconButton(
+                              icon: const Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                size: 32,
+                                color: AppColors.textPrimary,
+                              ),
+                              onPressed: () => Navigator.of(context).pop(),
+                            ),
+                            Expanded(
+                              child: Column(
+                                children: [
+                                  Text(
+                                    song.isLocal
+                                        ? 'REPRODUCIENDO DESDE TU DISPOSITIVO'
+                                        : 'REPRODUCIENDO DESDE YOUTUBE',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 10,
+                                      letterSpacing: 1.1,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    song.album,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (!song.isLocal)
+                              YoutubeDownloadButton(
+                                song: song,
+                                iconColor: AppColors.textPrimary,
+                              ),
+                            const _SleepTimerActionButton(),
+                            IconButton(
+                              icon: const Icon(
+                                Icons.more_vert,
+                                color: AppColors.textPrimary,
+                              ),
+                              onPressed: () => showSongOptionsSheet(
+                                context,
+                                ref,
+                                song,
+                                playlistId: playerState.sourcePlaylistId,
+                              ),
+                              tooltip: 'Más opciones',
+                            ),
+                          ],
+                        ),
 
-                const Spacer(),
+                        const SizedBox(height: 16),
+
+                        // Album artwork
+                        Hero(
+                          tag: 'player_artwork_${song.id}',
+                          child: Container(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(12),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.45),
+                                  blurRadius: 28,
+                                  offset: const Offset(0, 14),
+                                ),
+                              ],
+                            ),
+                            child: SongArtwork(
+                              songId: song.id,
+                              imageUrl: song.thumbnailUrl,
+                              size: artSize,
+                              borderRadius: 12,
+                              artworkQuality: 600,
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
 
                 // Title, artist, favorite
                 Row(
@@ -329,9 +348,14 @@ class FullPlayerPage extends ConsumerWidget {
                   ],
                 ),
 
-                const SizedBox(height: 24),
-              ],
-            ),
+                            const SizedBox(height: 16),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+            },
           ),
         ),
       ),

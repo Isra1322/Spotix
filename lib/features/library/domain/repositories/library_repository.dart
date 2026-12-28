@@ -32,4 +32,11 @@ abstract interface class LibraryRepository {
   Future<Map<int, SongMetadataOverride>> getCustomSongMetadata();
   Future<void> setCustomSongMetadata(int songId, String title, String artist);
   Future<void> removeCustomSongMetadata(int songId);
+  Future<bool> writeAudioTags({
+    required int songId,
+    required String dataPath,
+    String? title,
+    String? artist,
+    String? coverPath,
+  });
 }

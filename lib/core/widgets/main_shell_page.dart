@@ -97,6 +97,7 @@ class _MainShellPageState extends ConsumerState<MainShellPage> {
             }
           },
           child: Scaffold(
+            resizeToAvoidBottomInset: false,
             body: IndexedStack(
               index: _currentIndex,
               children: [
