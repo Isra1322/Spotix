@@ -76,7 +76,7 @@ lib/
 ### Pasos
 1. Clonar el repositorio e instalar dependencias:
    ```bash
-   git clone https://github.com/TU_USUARIO/Spotix.git
+   git clone https://github.com/Isra1322/Spotix.git
    cd Spotix
    flutter pub get
    ```
