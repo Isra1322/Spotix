@@ -1,90 +1,112 @@
-# 🎵 Spotix
+# 🎵 Spotix (v2.2.0)
 
-**Spotix** es un reproductor de música local personal desarrollado en **Flutter**, con una estética oscura y un flujo de navegación inspirados en Spotify. Escanea los archivos de audio almacenados en tu dispositivo Android, extrae sus metadatos y portadas, y ofrece una experiencia fluida con playlists, favoritos, ranking de reproducción y controles avanzados en segundo plano.
+**Spotix** es un reproductor de música para Android desarrollado en **Flutter** con estética oscura inspirada en Spotify. Combina la reproducción de tu biblioteca local con búsqueda, streaming y descarga directa de audio desde YouTube, funcionando en segundo plano y con controles completos en notificación y pantalla de bloqueo.
 
 ---
 
 ## ✨ Características principales
 
-- **Lectura de audios locales y metadatos:** Escaneo automático de canciones del dispositivo (título, artista, álbum, duración y carátula incrustada) con filtro opcional para ocultar audios cortos (< 30s) o notas de voz de WhatsApp (`AUD-...`).
-- **Reproducción en segundo plano y pantalla bloqueada:** Integración con el sistema de notificaciones multimedia de Android con portada real, ícono personalizado y 5 controles rápidos (Favorito, Anterior, Reproducir/Pausar, Siguiente y Repetir).
-- **Biblioteca personal en SQLite:**
-  - ❤️ **Tus me gusta:** Lista de canciones favoritas sincronizada entre la app y la notificación.
-  - 📁 **Playlists / Carpetas manuales:** Creación, renombrado, eliminación y gestión de canciones (CRUD completo).
-  - 📈 **Más escuchadas:** Ranking automático de canciones reproducidas por más de 15 segundos.
-- **Perfil de usuario:** Configuración de nombre y foto de perfil desde galería (persistidos localmente), con saludo dinámico en Inicio (*"Buenos días / Buenas tardes / Buenas noches, [Nombre]"*).
-- **Eliminación segura del dispositivo:** Borrado real de archivos de audio compatible con **Android 11+ (Scoped Storage)** mediante `MediaStore.createDeleteRequest` vía `MethodChannel`, limpiando referencias en SQLite y actualizando la cola de reproducción.
-- **Menú de opciones y compartir estilizado:** Hoja inferior estilo Spotify en el reproductor a pantalla completa con accesos rápidos para compartir el archivo de audio directamente (WhatsApp, Telegram, Quick Share o selector completo del sistema).
-- **Búsqueda en tiempo real y color dinámico:** Filtrado instantáneo por título o artista, y degradado dinámico en el reproductor adaptado a los colores dominantes de cada portada.
+- **Reproducción local y online/offline:**
+  - Escaneo de audios locales del dispositivo con `on_audio_query` y filtro opcional para ocultar pistas cortas (< 30s) o audios de WhatsApp (`AUD-...`).
+  - Búsqueda en YouTube y reproducción en streaming con extracción nativa vía `NewPipeExtractor` (con respaldo de `youtube_explode_dart`).
+  - Descarga directa de solo audio (`.m4a` / `.webm`) en bloques paralelos con progreso en tiempo real hacia `Music/Spotix` a través de `MediaStore`.
+- **Notificación y pantalla de bloqueo:**
+  - Reproducción en segundo plano con `audio_service` + `just_audio`, portada real (`artUri` cacheado o miniatura remota), ícono monocromático (`ic_stat_spotix`) y 6 controles: **Anterior**, **Play/Pausa**, **Siguiente**, **Favorito**, **Aleatorio (Shuffle)** y **Repetir (Off / All / One)**.
+- **Edición de metadatos y portadas incrustadas:**
+  - Edición manual de título, artista y portada desde la galería (o restauración de portada original).
+  - Incrustación física de `TITLE`, `ARTIST`, `ALBUM` y portada comprimida en **JPEG (máx. 500×500 px, calidad 78%)** dentro de archivos `.m4a` / `.mp3` mediante `jaudiotagger`, además de respaldo inmediato en SQLite (`custom_artworks` y `custom_song_metadata`).
+- **Biblioteca y utilidades:**
+  - ❤️ **Favoritos** sincronizados con la notificación, 📁 **Playlists CRUD** y 📈 **Más escuchadas** (ranking automático tras 15s de reproducción).
+  - 🌙 **Temporizador de apagado (Sleep Timer):** 5, 10, 15, 30, 45, 60 minutos o al terminar la canción actual.
+  - 👤 **Perfil de usuario:** nombre, foto de galería y saludo dinámico en Inicio.
+  - 📤 **Compartir estilizado** (WhatsApp, Telegram, Quick Share / selector del sistema) y **eliminación segura** del dispositivo compatible con Android 11+ (`MediaStore.createDeleteRequest`).
+  - 📱 **Interfaz responsiva:** MiniPlayer compacto (`58 dp`), títulos largos con marquee periódico cada 30s, color dinámico con `palette_generator` y modales adaptables al teclado y barra de navegación.
 
 ---
 
-## 🛠️ Tecnologías y arquitectura
+## 🛠️ Stack tecnológico
 
-El proyecto sigue **Clean Architecture** organizada por features (`songs`, `player`, `library`, `profile`) con capas `domain`, `data` y `presentation`, además de utilidades compartidas en `core`.
+### Flutter / Dart (`pubspec.yaml`)
+- **Framework:** Flutter (`sdk: ^3.14.0`, `material_ui: ^1.1.0`)
+- **Estado:** `flutter_riverpod: ^3.5.0`
+- **Base de datos local:** `sqflite: ^2.4.8` + `path: ^1.9.1`
+- **Reproducción y segundo plano:** `just_audio: ^0.10.6` + `audio_service: ^0.18.19`
+- **Biblioteca local y permisos:** `on_audio_query: ^2.9.0` + `permission_handler: ^13.1.1` (`READ_MEDIA_AUDIO` / `READ_EXTERNAL_STORAGE`, `POST_NOTIFICATIONS`)
+- **Streaming y descargas:** `youtube_explode_dart: ^3.1.0` + `http: ^1.7.0`
+- **UI, perfil y utilidades:** `palette_generator: ^0.3.3+7`, `shared_preferences: ^2.5.6`, `image_picker: ^1.2.4`, `path_provider: ^2.1.7`, `share_plus: ^13.3.1`
+
+### Nativo Android / Kotlin (`android/app/build.gradle.kts`)
+- **Lenguaje y SDK:** Kotlin + Java 17 (`compileSdk = 37`, `coreLibraryDesugaringEnabled = true` con `desugar_jdk_libs:2.1.4`)
+- **Extracción YouTube:** `com.github.TeamNewPipe:NewPipeExtractor:v0.27.2` + `okhttp:4.12.0` (vía `MethodChannel` `com.example.spotix/newpipe`)
+- **Tagging de audio:** `net.jthink:jaudiotagger:3.0.1`
+- **Scoped Storage y MediaStore:** `MethodChannel` `com.example.spotix/media_store` (`saveAudioToMusic`, `writeAudioTags`, `deleteAudio`, `scanFile`) y `com.example.spotix/share`
+
+---
+
+## 🧱 Arquitectura y estructura de carpetas
+
+El proyecto implementa **Clean Architecture** dividida por features con capas `domain`, `data` y `presentation`, más un módulo compartido `core`:
 
 ```text
 lib/
-├── core/          # Constantes, tema, base de datos SQLite y widgets compartidos
+├── main.dart
+├── core/
+│   ├── constants/      # Constantes de BD y nombres de MethodChannel
+│   ├── database/       # DatabaseHelper (SQLite v3 con migraciones)
+│   ├── theme/          # Paleta oscura y ThemeData
+│   ├── utils/          # Formateo de duración
+│   └── widgets/        # MainShellPage y SongArtwork (caché en memoria)
 └── features/
-    ├── songs/     # Escaneo local, búsqueda, permisos y eliminación en dispositivo
-    ├── player/    # AudioHandler, reproductor completo, mini-player y hojas de opciones
-    ├── library/   # Favoritos, playlists CRUD y estadísticas de reproducción
-    └── profile/   # Perfil de usuario (nombre, avatar y filtro de biblioteca)
+    ├── songs/          # Escaneo local, búsqueda, permisos, edición y borrado
+    ├── online/         # YoutubeDatasource, descarga paralela y botones de descarga
+    ├── player/         # SpotixAudioHandler, MiniPlayer, FullPlayerPage, SleepTimer y sheets
+    ├── library/        # Favoritos, Playlists CRUD, PlayStats y overrides en SQLite
+    └── profile/        # Nombre, avatar local y filtro de audios cortos/WhatsApp
 ```
-
-### Stack principal
-- **Framework:** Flutter
-- **Gestión de estado:** `flutter_riverpod`
-- **Base de datos local:** `sqflite` + `path`
-- **Audio y segundo plano:** `just_audio` + `audio_service`
-- **Metadatos y permisos:** `on_audio_query` + `permission_handler`
-- **Color dinámico:** `palette_generator`
-- **Perfil y utilidades:** `shared_preferences`, `image_picker`, `path_provider`
-- **Compartir archivos:** `share_plus` + `MethodChannel` nativo en Kotlin
 
 ---
 
-## 🚀 Cómo ejecutar el proyecto
+## 🚀 Requisitos, instalación y compilación
 
 ### Requisitos previos
-- [Flutter SDK](https://docs.flutter.dev/get-started/install) instalado y en el `PATH`
+- [Flutter SDK](https://docs.flutter.dev/get-started/install) (Dart `^3.14.0`)
 - [Git](https://git-scm.com/)
-- Android SDK / Android Studio (o un dispositivo/emulador Android configurado)
+- Android SDK / Java 17
 
-### 1. Clonar e instalar dependencias
-```bash
-git clone https://github.com/TU_USUARIO/Spotix.git
-cd Spotix
-flutter pub get
-```
-
-### 2. Ejecutar en un teléfono físico Android
-1. Activa las **Opciones de desarrollador** y la **Depuración por USB** en tu teléfono.
-2. Conecta el dispositivo por cable USB y acepta el aviso de depuración en pantalla.
-3. Verifica que Flutter lo detecte y ejecuta la app:
+### Pasos
+1. Clonar el repositorio e instalar dependencias:
    ```bash
-   flutter devices
-   flutter run
+   git clone https://github.com/TU_USUARIO/Spotix.git
+   cd Spotix
+   flutter pub get
    ```
-
-### 3. Ejecutar en BlueStacks
-1. Abre **BlueStacks** y ve a **Ajustes > Avanzado**.
-2. Activa la opción **Android Debug Bridge (ADB)** y anota el puerto que aparece (por defecto suele ser `5555`).
-3. Conecta ADB desde la terminal:
-   ```bash
-   adb connect 127.0.0.1:5555
-   ```
-4. Verifica la conexión con `flutter devices` y ejecuta:
+2. Ejecutar en un dispositivo Android conectado (con depuración USB activada) o en **BlueStacks** (`adb connect 127.0.0.1:5555`):
    ```bash
    flutter run
    ```
-   *(También puedes compilar con `flutter build apk --release` y arrastrar el archivo `.apk` generado directamente a la ventana de BlueStacks).*
+3. Compilar el APK en modo release (el script Gradle genera `Spotix.apk` automáticamente además de `app-release.apk`):
+   ```bash
+   flutter build apk --release
+   ```
+   Archivo de salida: `build/app/outputs/flutter-apk/Spotix.apk`.
 
 ---
 
 ## 📦 Descarga del APK (sin compilar)
 
-Si solo quieres probar la aplicación en tu dispositivo Android sin configurar el entorno de desarrollo, puedes descargar la última versión compilada directamente desde la pestaña de **Releases**:
+Puedes descargar las versiones compiladas directamente desde la pestaña de Releases:
 
-👉 [**Descargar última versión en Releases**](https://github.com/Isra1322/Spotix/releases)
+👉 [**Descargar última versión en Releases**](https://github.com/TU_USUARIO/Spotix/releases)
+
+---
+
+## 📋 Historial de versión actual (v2.2.0) y notas conocidas
+
+### Novedades en v2.2.0
+- Extracción de streams de YouTube con **NewPipeExtractor `v0.27.2`** y descarga en bloques paralelos hacia `Music/Spotix`.
+- Incrustación de metadatos y portada JPEG (500×500 px) en `.m4a` / `.mp3` con **`jaudiotagger:3.0.1`**.
+- **Sleep Timer**, marquee periódico en `FullPlayerPage`, edición de título/artista/portada y hoja de compartir estilizada.
+- Correcciones de responsividad (prevención de overflows con teclado en diálogos y `BottomSheet`s) y compatibilidad de notificaciones en Samsung/Xiaomi (`POST_NOTIFICATIONS`, `androidStopForegroundOnPause: false`, controles multimedia estándar + custom).
+
+### Nota conocida
+- **Caché de portadas en reproductores externos al editar archivos ya descargados:** Cuando se cambia la portada manualmente de una canción que ya existía en `Music/`, Spotix incrusta la nueva imagen en el archivo y notifica a `MediaStore` (`DATE_MODIFIED`, `SIZE`, `notifyChange` y `MediaScannerConnection.scanFile`); sin embargo, algunos reproductores de terceros o la galería de medios de Android mantienen su propia caché de miniaturas por `ALBUM_ID` y pueden tardar en refrescar la carátula antigua hasta reiniciar esa app o limpiar su caché.
