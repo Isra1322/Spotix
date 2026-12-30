@@ -8,6 +8,7 @@ import '../../features/songs/presentation/pages/permission_denied_page.dart';
 import '../../features/songs/presentation/pages/search_page.dart';
 import '../../features/songs/presentation/providers/songs_provider.dart';
 import '../theme/app_theme.dart';
+import '../utils/update_checker.dart';
 
 class MainShellPage extends ConsumerStatefulWidget {
   const MainShellPage({super.key});
@@ -18,6 +19,15 @@ class MainShellPage extends ConsumerStatefulWidget {
 
 class _MainShellPageState extends ConsumerState<MainShellPage> {
   int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      UpdateChecker.checkForUpdate(context);
+    });
+  }
 
   final _navigatorKeys = [
     GlobalKey<NavigatorState>(),
