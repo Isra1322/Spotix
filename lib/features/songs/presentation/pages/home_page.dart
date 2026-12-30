@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/song_artwork.dart';
+import '../../../equalizer/presentation/pages/equalizer_page.dart';
 import '../../../library/presentation/pages/favorites_page.dart';
 import '../../../library/presentation/pages/most_played_page.dart';
 import '../../../library/presentation/providers/library_provider.dart';
@@ -64,6 +65,17 @@ class HomePage extends ConsumerWidget {
                 tooltip: 'Actualizar canciones',
                 onPressed: () {
                   ref.read(songsControllerProvider.notifier).refreshSongs();
+                },
+              ),
+              IconButton(
+                icon: const Icon(Icons.graphic_eq_rounded),
+                tooltip: 'Ecualizador',
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const EqualizerPage(),
+                    ),
+                  );
                 },
               ),
               Padding(

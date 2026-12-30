@@ -9,6 +9,8 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaScannerConnection
+import android.media.audiofx.BassBoost
+import android.media.audiofx.Equalizer
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -41,6 +43,7 @@ class MainActivity : AudioServiceActivity() {
         private const val CHANNEL = "com.example.spotix/media_store"
         private const val SHARE_CHANNEL = "com.example.spotix/share"
         private const val NEWPIPE_CHANNEL = "com.example.spotix/newpipe"
+        private const val EQUALIZER_CHANNEL = "com.example.spotix/equalizer"
         private const val DELETE_REQUEST_CODE = 10042
         private const val WRITE_REQUEST_CODE = 10043
     }
@@ -61,6 +64,13 @@ class MainActivity : AudioServiceActivity() {
 
     @Volatile
     private var isNewPipeInitialized = false
+
+    private var equalizer: Equalizer? = null
+    private var bassBoost: BassBoost? = null
+    private var currentAudioSessionId: Int = 0
+    private var eqEnabled: Boolean = false
+    private val eqBandLevels = mutableMapOf<Int, Short>()
+    private var bassBoostStrength: Short = 0
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -169,6 +179,193 @@ class MainActivity : AudioServiceActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, EQUALIZER_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "attachSession" -> {
+                        val sessionId = call.argument<Number>("sessionId")?.toInt()
+                        if (sessionId == null || sessionId <= 0) {
+                            result.success(false)
+                            return@setMethodCallHandler
+                        }
+                        result.success(handleAttachEqualizerSession(sessionId))
+                    }
+                    "setEnabled" -> {
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        handleSetEqualizerEnabled(enabled)
+                        result.success(true)
+                    }
+                    "setBandLevel" -> {
+                        val band = call.argument<Number>("band")?.toInt()
+                        val level = call.argument<Number>("level")?.toInt()
+                        if (band == null || level == null) {
+                            result.error("INVALID_ARGS", "Missing band or level", null)
+                            return@setMethodCallHandler
+                        }
+                        handleSetBandLevel(band, level)
+                        result.success(true)
+                    }
+                    "setBassBoost" -> {
+                        val strength = call.argument<Number>("strength")?.toInt()
+                        if (strength == null) {
+                            result.error("INVALID_ARGS", "Missing strength", null)
+                            return@setMethodCallHandler
+                        }
+                        handleSetBassBoost(strength)
+                        result.success(true)
+                    }
+                    "getBandInfo" -> {
+                        result.success(handleGetBandInfo())
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun releaseAudioEffects() {
+        try {
+            equalizer?.release()
+        } catch (_: Exception) {
+        } finally {
+            equalizer = null
+        }
+        try {
+            bassBoost?.release()
+        } catch (_: Exception) {
+        } finally {
+            bassBoost = null
+        }
+    }
+
+    private fun handleAttachEqualizerSession(sessionId: Int): Boolean {
+        if (sessionId <= 0) return false
+        if (currentAudioSessionId == sessionId && equalizer != null) {
+            return true
+        }
+
+        releaseAudioEffects()
+        currentAudioSessionId = sessionId
+
+        return try {
+            val eq = Equalizer(0, sessionId)
+            val range = eq.bandLevelRange
+            val minLv = range[0].toInt()
+            val maxLv = range[1].toInt()
+            val numBands = eq.numberOfBands.toInt()
+            for (b in 0 until numBands) {
+                val saved = eqBandLevels[b]?.toInt()
+                if (saved != null) {
+                    eq.setBandLevel(b.toShort(), saved.coerceIn(minLv, maxLv).toShort())
+                }
+            }
+            eq.enabled = eqEnabled
+            equalizer = eq
+
+            try {
+                val bb = BassBoost(0, sessionId)
+                if (bb.strengthSupported) {
+                    bb.setStrength(bassBoostStrength.toInt().coerceIn(0, 1000).toShort())
+                }
+                bb.enabled = eqEnabled
+                bassBoost = bb
+            } catch (e: Exception) {
+                Log.w("SpotixEq", "BassBoost init warning: ${e.message}")
+            }
+            true
+        } catch (e: Exception) {
+            Log.e("SpotixEq", "Equalizer attachSession($sessionId) failed: ${e.message}")
+            releaseAudioEffects()
+            currentAudioSessionId = 0
+            false
+        }
+    }
+
+    private fun handleSetEqualizerEnabled(enabled: Boolean) {
+        eqEnabled = enabled
+        try {
+            equalizer?.enabled = enabled
+        } catch (e: Exception) {
+            Log.w("SpotixEq", "Equalizer setEnabled warning: ${e.message}")
+        }
+        try {
+            bassBoost?.enabled = enabled
+        } catch (e: Exception) {
+            Log.w("SpotixEq", "BassBoost setEnabled warning: ${e.message}")
+        }
+    }
+
+    private fun handleSetBandLevel(band: Int, level: Int) {
+        val eq = equalizer
+        if (eq == null) {
+            eqBandLevels[band] = level.coerceIn(-1500, 1500).toShort()
+            return
+        }
+        try {
+            val numBands = eq.numberOfBands.toInt()
+            if (band < 0 || band >= numBands) return
+            val range = eq.bandLevelRange
+            val clamped = level.coerceIn(range[0].toInt(), range[1].toInt()).toShort()
+            eqBandLevels[band] = clamped
+            eq.setBandLevel(band.toShort(), clamped)
+        } catch (e: Exception) {
+            Log.w("SpotixEq", "setBandLevel($band, $level) warning: ${e.message}")
+        }
+    }
+
+    private fun handleSetBassBoost(strength: Int) {
+        val clamped = strength.coerceIn(0, 1000).toShort()
+        bassBoostStrength = clamped
+        try {
+            val bb = bassBoost ?: return
+            if (bb.strengthSupported) {
+                bb.setStrength(clamped)
+            }
+        } catch (e: Exception) {
+            Log.w("SpotixEq", "setBassBoost($strength) warning: ${e.message}")
+        }
+    }
+
+    private fun handleGetBandInfo(): Map<String, Any> {
+        val eq = equalizer
+        if (eq == null) {
+            return mapOf(
+                "numberOfBands" to 5,
+                "minLevel" to -1500,
+                "maxLevel" to 1500,
+                "centerFreqs" to listOf(60, 230, 910, 3600, 14000),
+                "bandLevels" to listOf(0, 0, 0, 0, 0),
+                "bassBoostSupported" to true,
+            )
+        }
+        return try {
+            val numBands = eq.numberOfBands.toInt()
+            val range = eq.bandLevelRange
+            val centerFreqs = (0 until numBands).map { b ->
+                eq.getCenterFreq(b.toShort()) / 1000
+            }
+            val bandLevels = (0 until numBands).map { b ->
+                eq.getBandLevel(b.toShort()).toInt()
+            }
+            mapOf(
+                "numberOfBands" to numBands,
+                "minLevel" to range[0].toInt(),
+                "maxLevel" to range[1].toInt(),
+                "centerFreqs" to centerFreqs,
+                "bandLevels" to bandLevels,
+                "bassBoostSupported" to (bassBoost?.strengthSupported ?: false),
+            )
+        } catch (e: Exception) {
+            Log.w("SpotixEq", "getBandInfo warning: ${e.message}")
+            mapOf(
+                "numberOfBands" to 5,
+                "minLevel" to -1500,
+                "maxLevel" to 1500,
+                "centerFreqs" to listOf(60, 230, 910, 3600, 14000),
+                "bandLevels" to listOf(0, 0, 0, 0, 0),
+                "bassBoostSupported" to true,
+            )
+        }
     }
 
     private fun ensureNewPipeInitialized() {
@@ -846,5 +1043,10 @@ class MainActivity : AudioServiceActivity() {
             return
         }
         super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    override fun onDestroy() {
+        releaseAudioEffects()
+        super.onDestroy()
     }
 }

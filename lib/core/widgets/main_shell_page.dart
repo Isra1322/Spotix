@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/equalizer/presentation/providers/equalizer_provider.dart';
 import '../../features/library/presentation/pages/library_page.dart';
 import '../../features/player/presentation/widgets/mini_player.dart';
 import '../../features/songs/presentation/pages/home_page.dart';
@@ -37,6 +38,7 @@ class _MainShellPageState extends ConsumerState<MainShellPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(equalizerControllerProvider);
     final songsAsync = ref.watch(songsControllerProvider);
 
     return songsAsync.when(

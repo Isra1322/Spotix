@@ -64,6 +64,9 @@ class SpotixAudioHandler extends BaseAudioHandler
 
   Stream<PlayerStateEntity> get playerStateStream => _stateController.stream;
   Stream<Duration> get positionStream => _player.positionStream;
+  Stream<int?> get androidAudioSessionIdStream =>
+      _player.androidAudioSessionIdStream;
+  int? get androidAudioSessionId => _player.androidAudioSessionId;
   PlayerStateEntity get currentPlayerState => _state;
 
   void _initListeners() {
