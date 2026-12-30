@@ -22,4 +22,8 @@ class AppConstants {
   static const String mediaStoreChannel = 'com.example.spotix/media_store';
   static const String shareChannel = 'com.example.spotix/share';
   static const String newpipeChannel = 'com.example.spotix/newpipe';
+
+  // Render fallback API
+  static const String renderFallbackBaseUrl =
+      'https://spotix-fallback.onrender.com';
 }

@@ -1,7 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
 import '../../../../core/constants/app_constants.dart';
@@ -79,10 +82,21 @@ class YoutubeDatasourceImpl implements YoutubeDatasource {
       }
     }
 
-    // 2. Last fallback: youtube_explode_dart
+    // 2. Secondary fallback: youtube_explode_dart
     final explodeUrls = await _tryYoutubeExplodeUrls(cleanVideoId);
     if (explodeUrls.isNotEmpty) {
       return explodeUrls;
+    }
+
+    // 3. Final fallback: Render backend (yt-dlp)
+    final fallbackUrls = await _tryRenderFallbackUrl(
+      cleanVideoId,
+      reason: Platform.isAndroid
+          ? 'newpipe_and_explode_failed'
+          : 'explode_failed',
+    );
+    if (fallbackUrls.isNotEmpty) {
+      return fallbackUrls;
     }
 
     throw Exception('No se pudo reproducir esta versión, prueba otra.');
@@ -181,6 +195,59 @@ class YoutubeDatasourceImpl implements YoutubeDatasource {
           '(videoId=$videoId): type=${e.runtimeType} msg=$e',
         );
       }
+    }
+    return const [];
+  }
+
+  Future<List<String>> _tryRenderFallbackUrl(
+    String videoId, {
+    required String reason,
+  }) async {
+    try {
+      var appVersion = '0.0.0';
+      try {
+        final info = await PackageInfo.fromPlatform();
+        if (info.version.trim().isNotEmpty) {
+          appVersion = info.version.trim();
+        }
+      } catch (_) {}
+
+      final uri = Uri.parse(
+        '${AppConstants.renderFallbackBaseUrl}/audio-url'
+        '?video_id=${Uri.encodeQueryComponent(videoId)}',
+      );
+
+      final response = await http.get(
+        uri,
+        headers: <String, String>{
+          'X-App-Version': appVersion,
+          'X-Fallback-Reason': reason,
+        },
+      ).timeout(const Duration(seconds: 65));
+
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          final urlString = (decoded['url'] as String?)?.trim() ?? '';
+          final streamUri = Uri.tryParse(urlString);
+          if (urlString.isNotEmpty &&
+              streamUri != null &&
+              streamUri.hasScheme &&
+              streamUri.hasAuthority) {
+            debugPrint(
+              'Spotix YouTube OK [RenderFallback]: videoId=$videoId',
+            );
+            return <String>[urlString];
+          }
+        }
+      } else {
+        debugPrint(
+          'Spotix RenderFallback HTTP ${response.statusCode} '
+          '(videoId=$videoId): ${response.body}',
+        );
+      }
+    } catch (e) {
+      debugPrint('Spotix RenderFallback ERROR (videoId=$videoId): $e');
     }
     return const [];
   }
