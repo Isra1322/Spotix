@@ -575,6 +575,7 @@ class MainActivity : AudioServiceActivity() {
     }
 
     override fun onDestroy() {
+        releaseAudioEffects()
         newPipeExecutor.shutdown()
         super.onDestroy()
     }
@@ -1043,10 +1044,5 @@ class MainActivity : AudioServiceActivity() {
             return
         }
         super.onActivityResult(requestCode, resultCode, data)
-    }
-
-    override fun onDestroy() {
-        releaseAudioEffects()
-        super.onDestroy()
     }
 }
