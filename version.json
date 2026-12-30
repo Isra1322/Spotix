@@ -1,6 +1,6 @@
 {
-  "latest_version": "2.3.0",
-  "min_version": "2.3.0",
+  "latest_version": "2.4.0",
+  "min_version": "2.4.0",
   "download_url": "https://github.com/Isra1322/Spotix/releases/latest/download/Spotix.apk",
-  "changelog": "Corrección en controles de notificación en release y mejoras generales."
+  "changelog": "Ecualizador nativo de Android con presets y refuerzo de bajos."
 }
