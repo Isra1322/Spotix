@@ -1,6 +1,6 @@
 {
-  "latest_version": "3.0.0",
-  "min_version": "3.0.0",
+  "latest_version": "3.1.0",
+  "min_version": "3.1.0",
   "download_url": "https://github.com/Isra1322/Spotix/releases/latest/download/BlueUp.apk",
-  "changelog": "¡Ahora somos Blue Up! Nuevo diseño visual, 8 paletas de colores y ordenamiento de canciones."
+  "changelog": "Ahora puedes cambiar la portada de tus canciones desde el menú de 3 puntos en cualquier lista y se limpió el menú del reproductor."
 }
