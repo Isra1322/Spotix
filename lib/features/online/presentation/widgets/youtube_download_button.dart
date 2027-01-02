@@ -17,6 +17,7 @@ class YoutubeDownloadButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final primary = Theme.of(context).colorScheme.primary;
     final videoId = song.youtubeVideoId ?? '';
     final downloadState = ref.watch(
       youtubeDownloadProvider.select((map) => map[videoId]),
@@ -35,7 +36,7 @@ class YoutubeDownloadButton extends ConsumerWidget {
             child: CircularProgressIndicator(
               value: downloadState?.progress,
               strokeWidth: 2.2,
-              color: AppColors.primary,
+              color: primary,
               backgroundColor: Colors.white12,
             ),
           ),
@@ -44,13 +45,13 @@ class YoutubeDownloadButton extends ConsumerWidget {
     }
 
     if (status == YoutubeDownloadStatus.completed) {
-      return const SizedBox(
+      return SizedBox(
         width: 40,
         height: 40,
         child: Center(
           child: Icon(
             Icons.check_circle_rounded,
-            color: AppColors.primary,
+            color: primary,
             size: 22,
           ),
         ),

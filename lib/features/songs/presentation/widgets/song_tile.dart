@@ -35,6 +35,7 @@ class SongTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
     final subtitleText = subtitleSuffix != null
         ? '${song.artist} • $subtitleSuffix'
         : '${song.artist} • ${DurationFormatter.formatMilliseconds(song.durationMs)}';
@@ -53,7 +54,7 @@ class SongTile extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
-          color: isPlaying ? AppColors.primary : AppColors.textPrimary,
+          color: isPlaying ? primary : AppColors.textPrimary,
           fontWeight: isPlaying ? FontWeight.w600 : FontWeight.w500,
           fontSize: 15,
         ),
@@ -75,7 +76,7 @@ class SongTile extends StatelessWidget {
             IconButton(
               icon: Icon(
                 isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                color: isFavorite ? AppColors.primary : AppColors.textSecondary,
+                color: isFavorite ? primary : AppColors.textSecondary,
                 size: 20,
               ),
               onPressed: onToggleFavorite,

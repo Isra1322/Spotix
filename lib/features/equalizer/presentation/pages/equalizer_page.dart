@@ -27,11 +27,16 @@ class EqualizerPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final primary = colorScheme.primary;
     final eqState = ref.watch(equalizerControllerProvider);
     final notifier = ref.read(equalizerControllerProvider.notifier);
 
     final minDb = (eqState.minLevelMb / 100.0).round();
     final maxDb = (eqState.maxLevelMb / 100.0).round();
+    final isCustom = !EqualizerPreset.defaults.any(
+      (p) => p.name == eqState.selectedPreset,
+    );
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -42,10 +47,6 @@ class EqualizerPage extends ConsumerWidget {
             padding: const EdgeInsets.only(right: 12),
             child: Switch(
               value: eqState.isEnabled,
-              activeThumbColor: Colors.black,
-              activeTrackColor: AppColors.primary,
-              inactiveThumbColor: AppColors.textSecondary,
-              inactiveTrackColor: AppColors.surfaceElevated,
               onChanged: notifier.toggleEnabled,
             ),
           ),
@@ -62,7 +63,7 @@ class EqualizerPage extends ConsumerWidget {
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: eqState.isEnabled
-                    ? AppColors.primary.withValues(alpha: 0.35)
+                    ? primary.withValues(alpha: 0.35)
                     : AppColors.surfaceHighlight,
               ),
             ),
@@ -72,7 +73,7 @@ class EqualizerPage extends ConsumerWidget {
                   Icons.info_outline_rounded,
                   size: 20,
                   color: eqState.isEnabled
-                      ? AppColors.primary
+                      ? primary
                       : AppColors.textSecondary,
                 ),
                 const SizedBox(width: 12),
@@ -93,7 +94,6 @@ class EqualizerPage extends ConsumerWidget {
 
           // Presets section
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text(
                 'Presets',
@@ -103,12 +103,37 @@ class EqualizerPage extends ConsumerWidget {
                   fontWeight: FontWeight.bold,
                 ),
               ),
+              if (isCustom) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: primary.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: primary.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Text(
+                    'Personalizado',
+                    style: TextStyle(
+                      color: primary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+              const Spacer(),
               TextButton.icon(
                 onPressed: eqState.isEnabled ? notifier.reset : null,
                 icon: const Icon(Icons.refresh_rounded, size: 18),
                 label: const Text('Restablecer'),
                 style: TextButton.styleFrom(
-                  foregroundColor: AppColors.primary,
+                  foregroundColor: primary,
                   disabledForegroundColor: AppColors.textMuted,
                 ),
               ),
@@ -127,13 +152,11 @@ class EqualizerPage extends ConsumerWidget {
                 onSelected: eqState.isEnabled
                     ? (_) => notifier.selectPreset(preset)
                     : null,
-                selectedColor: AppColors.primary,
+                selectedColor: primary,
                 backgroundColor: AppColors.surfaceElevated,
                 disabledColor: AppColors.surface,
                 side: BorderSide(
-                  color: isSelected
-                      ? AppColors.primary
-                      : AppColors.surfaceHighlight,
+                  color: isSelected ? primary : AppColors.surfaceHighlight,
                 ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
@@ -141,7 +164,9 @@ class EqualizerPage extends ConsumerWidget {
                 labelStyle: TextStyle(
                   color: !eqState.isEnabled
                       ? AppColors.textMuted
-                      : (isSelected ? Colors.black : AppColors.textPrimary),
+                      : (isSelected
+                          ? colorScheme.onPrimary
+                          : AppColors.textPrimary),
                   fontWeight:
                       isSelected ? FontWeight.bold : FontWeight.w500,
                   fontSize: 13,
@@ -200,7 +225,7 @@ class EqualizerPage extends ConsumerWidget {
                               _formatDb(levelMb),
                               style: TextStyle(
                                 color: eqState.isEnabled
-                                    ? AppColors.primary
+                                    ? primary
                                     : AppColors.textMuted,
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
@@ -213,15 +238,15 @@ class EqualizerPage extends ConsumerWidget {
                                 child: SliderTheme(
                                   data: SliderTheme.of(context).copyWith(
                                     activeTrackColor: eqState.isEnabled
-                                        ? AppColors.primary
+                                        ? primary
                                         : AppColors.textMuted,
                                     inactiveTrackColor:
                                         AppColors.surfaceHighlight,
                                     thumbColor: eqState.isEnabled
-                                        ? AppColors.primary
+                                        ? primary
                                         : AppColors.textMuted,
-                                    overlayColor: AppColors.primary
-                                        .withValues(alpha: 0.18),
+                                    overlayColor:
+                                        primary.withValues(alpha: 0.18),
                                     trackHeight: 4,
                                     thumbShape: const RoundSliderThumbShape(
                                       enabledThumbRadius: 7,
@@ -275,21 +300,30 @@ class EqualizerPage extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Refuerzo de bajos',
-                      style: TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
+                    Icon(
+                      Icons.speaker_rounded,
+                      size: 20,
+                      color: eqState.isEnabled
+                          ? primary
+                          : AppColors.textSecondary,
+                    ),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Refuerzo de bajos',
+                        style: TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                     Text(
                       '${eqState.bassBoostPercent}%',
                       style: TextStyle(
                         color: eqState.isEnabled
-                            ? AppColors.primary
+                            ? primary
                             : AppColors.textMuted,
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
@@ -300,14 +334,12 @@ class EqualizerPage extends ConsumerWidget {
                 const SizedBox(height: 8),
                 SliderTheme(
                   data: SliderTheme.of(context).copyWith(
-                    activeTrackColor: eqState.isEnabled
-                        ? AppColors.primary
-                        : AppColors.textMuted,
+                    activeTrackColor:
+                        eqState.isEnabled ? primary : AppColors.textMuted,
                     inactiveTrackColor: AppColors.surfaceHighlight,
-                    thumbColor: eqState.isEnabled
-                        ? AppColors.primary
-                        : AppColors.textMuted,
-                    overlayColor: AppColors.primary.withValues(alpha: 0.18),
+                    thumbColor:
+                        eqState.isEnabled ? primary : AppColors.textMuted,
+                    overlayColor: primary.withValues(alpha: 0.18),
                     trackHeight: 4,
                     thumbShape: const RoundSliderThumbShape(
                       enabledThumbRadius: 7,

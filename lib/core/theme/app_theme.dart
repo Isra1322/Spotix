@@ -3,27 +3,37 @@ import 'package:material_ui/material_ui.dart';
 class AppColors {
   AppColors._();
 
-  static const Color background = Color(0xFF121212);
-  static const Color surface = Color(0xFF181818);
-  static const Color surfaceElevated = Color(0xFF282828);
-  static const Color surfaceHighlight = Color(0xFF3E3E3E);
-  static const Color primary = Color(0xFF1DB954);
+  static const Color background = Color(0xFF0B0E14);
+  static const Color surface = Color(0xFF12161F);
+  static const Color surfaceElevated = Color(0xFF1B2230);
+  static const Color surfaceHighlight = Color(0xFF283246);
+  static const Color primary = Color(0xFF1D8CF8);
+  static const Color secondary = Color(0xFF38BDF8);
   static const Color textPrimary = Color(0xFFFFFFFF);
-  static const Color textSecondary = Color(0xFFB3B3B3);
-  static const Color textMuted = Color(0xFF727272);
+  static const Color textSecondary = Color(0xFFB0BAC9);
+  static const Color textMuted = Color(0xFF6B778D);
   static const Color error = Color(0xFFE22134);
+  static const Color bottomNavBackground = Color(0xFF07090D);
 }
 
 class AppTheme {
   AppTheme._();
 
-  static ThemeData get darkTheme {
-    const colorScheme = ColorScheme.dark(
-      primary: AppColors.primary,
-      secondary: AppColors.primary,
+  static ThemeData get darkTheme => buildDarkTheme(
+        primary: AppColors.primary,
+        secondary: AppColors.secondary,
+      );
+
+  static ThemeData buildDarkTheme({
+    required Color primary,
+    required Color secondary,
+  }) {
+    final colorScheme = ColorScheme.dark(
+      primary: primary,
+      secondary: secondary,
       surface: AppColors.surface,
       error: AppColors.error,
-      onPrimary: Colors.black,
+      onPrimary: Colors.white,
       onSecondary: Colors.black,
       onSurface: AppColors.textPrimary,
       onError: Colors.white,
@@ -54,11 +64,14 @@ class AppTheme {
         ),
       ),
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-        backgroundColor: Color(0xFF0A0A0A),
+        backgroundColor: AppColors.bottomNavBackground,
         selectedItemColor: AppColors.textPrimary,
         unselectedItemColor: AppColors.textSecondary,
         type: BottomNavigationBarType.fixed,
-        selectedLabelStyle: TextStyle(fontSize: 11),
+        selectedLabelStyle: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
         unselectedLabelStyle: TextStyle(fontSize: 11),
         elevation: 0,
       ),
@@ -78,8 +91,8 @@ class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.black,
+          backgroundColor: primary,
+          foregroundColor: Colors.white,
           textStyle: const TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 14,
@@ -99,6 +112,20 @@ class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: AppColors.surfaceElevated,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return Colors.white;
+          return AppColors.textSecondary;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return primary;
+          return AppColors.surfaceHighlight;
+        }),
+        trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: primary,
       ),
     );
   }

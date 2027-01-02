@@ -55,7 +55,7 @@ class UpdateChecker {
               child: Text(
                 changelog.isNotEmpty
                     ? changelog
-                    : 'Hay una nueva versión disponible de Spotix. Actualiza para continuar.',
+                    : 'Hay una nueva versión disponible de Blue Up. Actualiza para continuar.',
               ),
             ),
             actions: [

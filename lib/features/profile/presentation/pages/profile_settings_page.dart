@@ -1,201 +1,122 @@
-import 'dart:io';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/theme_provider.dart';
 import '../providers/profile_provider.dart';
 
-class ProfileSettingsPage extends ConsumerStatefulWidget {
+class ProfileSettingsPage extends ConsumerWidget {
   const ProfileSettingsPage({super.key});
 
   @override
-  ConsumerState<ProfileSettingsPage> createState() =>
-      _ProfileSettingsPageState();
-}
-
-class _ProfileSettingsPageState extends ConsumerState<ProfileSettingsPage> {
-  final _nameController = TextEditingController();
-  final _imagePicker = ImagePicker();
-  bool _initializedName = false;
-  bool _isSaving = false;
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _pickAvatar() async {
-    final picked = await _imagePicker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 85,
-      maxWidth: 800,
-    );
-    if (picked == null) return;
-
-    setState(() => _isSaving = true);
-    try {
-      await ref
-          .read(profileControllerProvider.notifier)
-          .updateAvatar(picked.path);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Foto de perfil actualizada')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isSaving = false);
-    }
-  }
-
-  Future<void> _removeAvatar() async {
-    setState(() => _isSaving = true);
-    try {
-      await ref.read(profileControllerProvider.notifier).removeAvatar();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Foto de perfil eliminada')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isSaving = false);
-    }
-  }
-
-  Future<void> _saveName() async {
-    FocusScope.of(context).unfocus();
-    setState(() => _isSaving = true);
-    try {
-      await ref
-          .read(profileControllerProvider.notifier)
-          .saveName(_nameController.text);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Nombre guardado')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isSaving = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final profileAsync = ref.watch(profileControllerProvider);
-    final profile = profileAsync.value;
-
-    if (profile != null && !_initializedName) {
-      _nameController.text = profile.name;
-      _initializedName = true;
-    }
-
-    final avatarPath = profile?.avatarPath;
-    final hasAvatar =
-        avatarPath != null && File(avatarPath).existsSync();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final currentPalette = ref.watch(themeProvider);
+    final profile = ref.watch(profileControllerProvider).value;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Perfil'),
+        title: const Text('Ajustes'),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          16,
+          20,
+          40 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
-          Center(
-            child: Stack(
-              children: [
-                CircleAvatar(
-                  radius: 56,
-                  backgroundColor: AppColors.surfaceElevated,
-                  backgroundImage:
-                      hasAvatar ? FileImage(File(avatarPath)) : null,
-                  child: !hasAvatar
-                      ? const Icon(
-                          Icons.person_rounded,
-                          size: 56,
-                          color: AppColors.textSecondary,
-                        )
-                      : null,
-                ),
-                Positioned(
-                  right: 0,
-                  bottom: 0,
-                  child: Material(
-                    color: AppColors.primary,
-                    shape: const CircleBorder(),
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: _isSaving ? null : _pickAvatar,
-                      child: const Padding(
-                        padding: EdgeInsets.all(8),
-                        child: Icon(
-                          Icons.camera_alt_rounded,
-                          size: 20,
-                          color: Colors.black,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              TextButton.icon(
-                onPressed: _isSaving ? null : _pickAvatar,
-                icon: const Icon(Icons.photo_library_rounded, size: 18),
-                label: Text(hasAvatar ? 'Cambiar foto' : 'Elegir foto'),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.primary,
-                ),
-              ),
-              if (hasAvatar) ...[
-                const SizedBox(width: 8),
-                TextButton.icon(
-                  onPressed: _isSaving ? null : _removeAvatar,
-                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                  label: const Text('Quitar foto'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.error,
-                  ),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 24),
           const Text(
-            'Tu nombre',
+            'Apariencia / Tono de Blue Up',
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
               color: AppColors.textSecondary,
             ),
           ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _nameController,
-            textCapitalization: TextCapitalization.words,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _saveName(),
-            style: const TextStyle(color: AppColors.textPrimary),
-            decoration: const InputDecoration(
-              hintText: 'Ej. Israel',
-              prefixIcon: Icon(Icons.person_outline_rounded),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceElevated,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: kBluePalettes.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 4,
+                mainAxisSpacing: 14,
+                crossAxisSpacing: 12,
+                childAspectRatio: 0.85,
+              ),
+              itemBuilder: (context, index) {
+                final palette = kBluePalettes[index];
+                final isSelected = palette.id == currentPalette.id;
+
+                return GestureDetector(
+                  onTap: () {
+                    ref.read(themeProvider.notifier).setPalette(palette);
+                  },
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [palette.primary, palette.secondary],
+                          ),
+                          border: Border.all(
+                            color: isSelected
+                                ? Colors.white
+                                : Colors.white.withValues(alpha: 0.14),
+                            width: isSelected ? 2.5 : 1,
+                          ),
+                          boxShadow: isSelected
+                              ? [
+                                  BoxShadow(
+                                    color:
+                                        palette.primary.withValues(alpha: 0.45),
+                                    blurRadius: 10,
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        child: isSelected
+                            ? const Icon(
+                                Icons.check_rounded,
+                                color: Colors.white,
+                                size: 22,
+                              )
+                            : null,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        palette.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight:
+                              isSelected ? FontWeight.w600 : FontWeight.normal,
+                          color: isSelected
+                              ? AppColors.textPrimary
+                              : AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
           ),
-          const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: _isSaving ? null : _saveName,
-              child: const Text('Guardar nombre'),
-            ),
-          ),
-          const SizedBox(height: 28),
+          const SizedBox(height: 24),
           const Divider(color: AppColors.surfaceHighlight),
           const SizedBox(height: 12),
           const Text(
@@ -214,7 +135,6 @@ class _ProfileSettingsPageState extends ConsumerState<ProfileSettingsPage> {
             ),
             child: SwitchListTile(
               value: profile?.hideShortAndWhatsappAudio ?? false,
-              activeThumbColor: AppColors.primary,
               title: const Text(
                 'Ocultar audios cortos o de WhatsApp',
                 style: TextStyle(

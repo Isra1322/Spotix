@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/constants/app_constants.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_provider.dart';
 import 'core/widgets/main_shell_page.dart';
 import 'features/player/data/datasources/spotix_audio_handler.dart';
 import 'features/player/presentation/providers/player_provider.dart';
@@ -17,7 +18,7 @@ Future<void> main() async {
       builder: () => SpotixAudioHandler(),
       config: const AudioServiceConfig(
         androidNotificationChannelId: 'com.example.spotix.channel.audio.v2',
-        androidNotificationChannelName: 'Spotix Reproductor',
+        androidNotificationChannelName: 'Blue Up Reproductor',
         androidNotificationIcon: 'drawable/ic_stat_spotix',
         androidNotificationOngoing: false,
         androidStopForegroundOnPause: false,
@@ -37,15 +38,19 @@ Future<void> main() async {
   );
 }
 
-class SpotixApp extends StatelessWidget {
+class SpotixApp extends ConsumerWidget {
   const SpotixApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = ref.watch(themeProvider);
     return MaterialApp(
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.darkTheme,
+      theme: AppTheme.buildDarkTheme(
+        primary: palette.primary,
+        secondary: palette.secondary,
+      ),
       home: const MainShellPage(),
     );
   }

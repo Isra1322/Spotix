@@ -17,6 +17,7 @@ class PermissionDeniedPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isPermanent = status == AudioPermissionStatus.permanentlyDenied;
+    final primary = Theme.of(context).colorScheme.primary;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -31,13 +32,13 @@ class PermissionDeniedPage extends StatelessWidget {
                   width: 96,
                   height: 96,
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.14),
+                    color: primary.withValues(alpha: 0.14),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.library_music_rounded,
                     size: 48,
-                    color: AppColors.primary,
+                    color: primary,
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -53,7 +54,7 @@ class PermissionDeniedPage extends StatelessWidget {
                 const SizedBox(height: 12),
                 Text(
                   isPermanent
-                      ? 'Spotix necesita acceso a tus archivos de audio locales para reproducir tu música. Activa el permiso en la configuración de la aplicación.'
+                      ? 'Blue Up necesita acceso a tus archivos de audio locales para reproducir tu música. Activa el permiso en la configuración de la aplicación.'
                       : 'Para encontrar y reproducir las canciones guardadas en tu dispositivo, concede acceso a tu biblioteca de audio.',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
@@ -73,9 +74,9 @@ class PermissionDeniedPage extends StatelessWidget {
                   const SizedBox(height: 12),
                   TextButton(
                     onPressed: onRetry,
-                    child: const Text(
+                    child: Text(
                       'Ya lo activé, reintentar',
-                      style: TextStyle(color: AppColors.textSecondary),
+                      style: TextStyle(color: primary),
                     ),
                   ),
                 ],

@@ -16,11 +16,11 @@ Future<void> showShareSongSheet(
 ) {
   return showModalBottomSheet<void>(
     context: context,
-    backgroundColor: const Color(0xFF1E1E1E),
+    backgroundColor: AppColors.surfaceElevated,
     isScrollControlled: true,
     useSafeArea: true,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
     ),
     builder: (_) => ShareSongSheet(
       parentContext: context,
@@ -105,6 +105,7 @@ class ShareSongSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final primary = Theme.of(context).colorScheme.primary;
     final mediaQuery = MediaQuery.of(context);
     final bottomPadding =
         mediaQuery.viewInsets.bottom + mediaQuery.padding.bottom + 12;
@@ -212,9 +213,9 @@ class ShareSongSheet extends ConsumerWidget {
                 _ShareTargetButton(
                   label: 'Quick Share',
                   icon: Icons.share_rounded,
-                  backgroundColor: const Color(0xFF1A3324),
-                  iconColor: AppColors.primary,
-                  borderColor: AppColors.primary.withValues(alpha: 0.35),
+                  backgroundColor: primary.withValues(alpha: 0.14),
+                  iconColor: primary,
+                  borderColor: primary.withValues(alpha: 0.35),
                   onTap: () => _openSystemShare(context),
                 ),
                 _ShareTargetButton(

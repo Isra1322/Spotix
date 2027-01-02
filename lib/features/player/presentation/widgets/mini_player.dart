@@ -38,14 +38,15 @@ class MiniPlayer extends ConsumerWidget {
       AppColors.surfaceElevated,
       0.55,
     )!;
+    final primary = Theme.of(context).colorScheme.primary;
 
     return RepaintBoundary(
       child: Container(
-        margin: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+        margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
         height: 58,
         child: Material(
           color: backgroundColor,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(12),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () => FullPlayerPage.open(context),
@@ -106,7 +107,7 @@ class MiniPlayer extends ConsumerWidget {
                                   ? Icons.favorite_rounded
                                   : Icons.favorite_border_rounded,
                               color: isFavorite
-                                  ? AppColors.primary
+                                  ? primary
                                   : AppColors.textPrimary,
                               size: 20,
                             ),
@@ -117,7 +118,7 @@ class MiniPlayer extends ConsumerWidget {
                             },
                           ),
                         if (isLoadingTrack)
-                          const SizedBox(
+                          SizedBox(
                             width: 38,
                             height: 38,
                             child: Center(
@@ -126,7 +127,7 @@ class MiniPlayer extends ConsumerWidget {
                                 height: 18,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: AppColors.primary,
+                                  color: primary,
                                 ),
                               ),
                             ),
@@ -182,11 +183,13 @@ class _MiniPlayerProgressBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final primary = Theme.of(context).colorScheme.primary;
+
     if (isLoading) {
-      return const LinearProgressIndicator(
+      return LinearProgressIndicator(
         minHeight: 2,
         backgroundColor: Colors.white12,
-        valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+        valueColor: AlwaysStoppedAnimation<Color>(primary),
       );
     }
 
@@ -201,7 +204,7 @@ class _MiniPlayerProgressBar extends ConsumerWidget {
       value: progress,
       minHeight: 2,
       backgroundColor: Colors.white12,
-      valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+      valueColor: AlwaysStoppedAnimation<Color>(primary),
     );
   }
 }

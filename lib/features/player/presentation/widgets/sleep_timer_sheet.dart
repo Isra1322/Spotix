@@ -7,11 +7,11 @@ import '../providers/sleep_timer_provider.dart';
 Future<void> showSleepTimerSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
-    backgroundColor: const Color(0xFF1E1E1E),
+    backgroundColor: AppColors.surfaceElevated,
     isScrollControlled: true,
     useSafeArea: true,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
     ),
     builder: (_) => SleepTimerSheet(parentContext: context),
   );
@@ -70,6 +70,7 @@ class SleepTimerSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final primary = Theme.of(context).colorScheme.primary;
     final timerState = ref.watch(sleepTimerProvider);
     final mediaQuery = MediaQuery.of(context);
     final bottomPadding =
@@ -102,7 +103,7 @@ class SleepTimerSheet extends ConsumerWidget {
                   Icon(
                     Icons.bedtime_outlined,
                     color: timerState.isActive
-                        ? AppColors.primary
+                        ? primary
                         : AppColors.textPrimary,
                   ),
                   const SizedBox(width: 12),
@@ -124,9 +125,9 @@ class SleepTimerSheet extends ConsumerWidget {
                             timerState.stopAtEndOfTrack
                                 ? 'Se pausará al terminar la canción actual'
                                 : 'Tiempo restante: ${timerState.formattedRemaining}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
-                              color: AppColors.primary,
+                              color: primary,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
@@ -155,14 +156,14 @@ class SleepTimerSheet extends ConsumerWidget {
               leading: Icon(
                 Icons.music_note_outlined,
                 color: timerState.stopAtEndOfTrack
-                    ? AppColors.primary
+                    ? primary
                     : AppColors.textSecondary,
               ),
               title: Text(
                 'Al terminar la canción actual',
                 style: TextStyle(
                   color: timerState.stopAtEndOfTrack
-                      ? AppColors.primary
+                      ? primary
                       : AppColors.textPrimary,
                   fontWeight: timerState.stopAtEndOfTrack
                       ? FontWeight.w600
@@ -170,9 +171,9 @@ class SleepTimerSheet extends ConsumerWidget {
                 ),
               ),
               trailing: timerState.stopAtEndOfTrack
-                  ? const Icon(
+                  ? Icon(
                       Icons.check_rounded,
-                      color: AppColors.primary,
+                      color: primary,
                     )
                   : null,
               onTap: () => _selectEndOfTrack(context, ref),

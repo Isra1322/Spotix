@@ -66,6 +66,7 @@ class _AddToPlaylistSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final primary = Theme.of(context).colorScheme.primary;
     final playlistsAsync = ref.watch(playlistsProvider);
     final mediaQuery = MediaQuery.of(context);
     final bottomPadding =
@@ -102,10 +103,10 @@ class _AddToPlaylistSheet extends ConsumerWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.16),
+                  color: primary.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: const Icon(Icons.add_rounded, color: AppColors.primary),
+                child: Icon(Icons.add_rounded, color: primary),
               ),
               title: const Text(
                 'Nueva playlist',
@@ -178,6 +179,7 @@ class _PlaylistOptionTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final primary = Theme.of(context).colorScheme.primary;
     final songIds =
         ref.watch(playlistSongIdsProvider(playlistId)).value ?? const <int>[];
     final isInPlaylist = songIds.contains(song.id);
@@ -211,7 +213,7 @@ class _PlaylistOptionTile extends ConsumerWidget {
         isInPlaylist
             ? Icons.check_circle_rounded
             : Icons.add_circle_outline_rounded,
-        color: isInPlaylist ? AppColors.primary : AppColors.textSecondary,
+        color: isInPlaylist ? primary : AppColors.textSecondary,
       ),
       onTap: () async {
         final notifier = ref.read(playlistsProvider.notifier);

@@ -1,8 +1,9 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../features/equalizer/presentation/providers/equalizer_provider.dart';
 import '../../features/library/presentation/pages/library_page.dart';
+import '../../features/player/presentation/providers/player_provider.dart';
 import '../../features/player/presentation/widgets/mini_player.dart';
 import '../../features/songs/presentation/pages/home_page.dart';
 import '../../features/songs/presentation/pages/permission_denied_page.dart';
@@ -10,6 +11,28 @@ import '../../features/songs/presentation/pages/search_page.dart';
 import '../../features/songs/presentation/providers/songs_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/update_checker.dart';
+
+class MainTabIndexNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void setIndex(int index) {
+    state = index;
+  }
+}
+
+final mainTabIndexProvider = NotifierProvider<MainTabIndexNotifier, int>(
+  MainTabIndexNotifier.new,
+);
+
+/// Dynamic bottom padding for scrollable pages so content clears the
+/// floating pill nav bar (and the mini player when a track is loaded).
+double shellBottomPadding(WidgetRef ref) {
+  final hasSong = ref.watch(
+    playerControllerProvider.select((s) => s.currentSong != null),
+  );
+  return hasSong ? 160.0 : 96.0;
+}
 
 class MainShellPage extends ConsumerStatefulWidget {
   const MainShellPage({super.key});
@@ -19,8 +42,6 @@ class MainShellPage extends ConsumerStatefulWidget {
 }
 
 class _MainShellPageState extends ConsumerState<MainShellPage> {
-  int _currentIndex = 0;
-
   @override
   void initState() {
     super.initState();
@@ -40,17 +61,19 @@ class _MainShellPageState extends ConsumerState<MainShellPage> {
   Widget build(BuildContext context) {
     ref.watch(equalizerControllerProvider);
     final songsAsync = ref.watch(songsControllerProvider);
+    final currentIndex = ref.watch(mainTabIndexProvider);
+    final primary = Theme.of(context).colorScheme.primary;
 
     return songsAsync.when(
-      loading: () => const Scaffold(
+      loading: () => Scaffold(
         backgroundColor: AppColors.background,
         body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircularProgressIndicator(color: AppColors.primary),
-              SizedBox(height: 16),
-              Text(
+              CircularProgressIndicator(color: primary),
+              const SizedBox(height: 16),
+              const Text(
                 'Cargando tu música...',
                 style: TextStyle(color: AppColors.textSecondary),
               ),
@@ -103,15 +126,16 @@ class _MainShellPageState extends ConsumerState<MainShellPage> {
           canPop: false,
           onPopInvokedWithResult: (didPop, _) async {
             if (didPop) return;
-            final currentNavigator = _navigatorKeys[_currentIndex].currentState;
+            final currentNavigator = _navigatorKeys[currentIndex].currentState;
             if (currentNavigator != null && currentNavigator.canPop()) {
               currentNavigator.pop();
             }
           },
           child: Scaffold(
             resizeToAvoidBottomInset: false,
+            extendBody: true,
             body: IndexedStack(
-              index: _currentIndex,
+              index: currentIndex,
               children: [
                 _TabNavigator(
                   navigatorKey: _navigatorKeys[0],
@@ -127,44 +151,149 @@ class _MainShellPageState extends ConsumerState<MainShellPage> {
                 ),
               ],
             ),
-            bottomNavigationBar: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const MiniPlayer(),
-                BottomNavigationBar(
-                  currentIndex: _currentIndex,
-                  onTap: (index) {
-                    if (index == _currentIndex) {
-                      _navigatorKeys[index]
-                          .currentState
-                          ?.popUntil((route) => route.isFirst);
-                    } else {
-                      setState(() => _currentIndex = index);
-                    }
-                  },
-                  items: const [
-                    BottomNavigationBarItem(
-                      icon: Icon(Icons.home_outlined),
-                      activeIcon: Icon(Icons.home_rounded),
-                      label: 'Inicio',
-                    ),
-                    BottomNavigationBarItem(
-                      icon: Icon(Icons.search_rounded),
-                      activeIcon: Icon(Icons.search_rounded),
-                      label: 'Buscar',
-                    ),
-                    BottomNavigationBarItem(
-                      icon: Icon(Icons.library_music_outlined),
-                      activeIcon: Icon(Icons.library_music_rounded),
-                      label: 'Tu Biblioteca',
+            bottomNavigationBar: Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    AppColors.background.withValues(alpha: 0),
+                    AppColors.background.withValues(alpha: 0.88),
+                    AppColors.background,
+                  ],
+                ),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const MiniPlayer(),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                      child: _FloatingPillNavBar(
+                        currentIndex: currentIndex,
+                        onTap: (index) {
+                          if (index == currentIndex) {
+                            _navigatorKeys[index]
+                                .currentState
+                                ?.popUntil((route) => route.isFirst);
+                          } else {
+                            ref
+                                .read(mainTabIndexProvider.notifier)
+                                .setIndex(index);
+                          }
+                        },
+                      ),
                     ),
                   ],
                 ),
-              ],
+              ),
             ),
           ),
         );
       },
+    );
+  }
+}
+
+class _FloatingPillNavBar extends StatelessWidget {
+  const _FloatingPillNavBar({
+    required this.currentIndex,
+    required this.onTap,
+  });
+
+  final int currentIndex;
+  final ValueChanged<int> onTap;
+
+  static const _items = [
+    (
+      label: 'Inicio',
+      icon: Icons.home_outlined,
+      activeIcon: Icons.home_rounded,
+    ),
+    (
+      label: 'Buscar',
+      icon: Icons.search_rounded,
+      activeIcon: Icons.search_rounded,
+    ),
+    (
+      label: 'Colección',
+      icon: Icons.library_music_outlined,
+      activeIcon: Icons.library_music_rounded,
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+
+    return Container(
+      height: 62,
+      decoration: BoxDecoration(
+        color: AppColors.bottomNavBackground.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.08),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.45),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Row(
+        children: List.generate(_items.length, (index) {
+          final item = _items[index];
+          final selected = index == currentIndex;
+
+          return Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(28),
+              onTap: () => onTap(index),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? primary.withValues(alpha: 0.16)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Icon(
+                      selected ? item.activeIcon : item.icon,
+                      size: 22,
+                      color: selected ? primary : AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    item.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight:
+                          selected ? FontWeight.w600 : FontWeight.normal,
+                      color: selected
+                          ? AppColors.textPrimary
+                          : AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }),
+      ),
     );
   }
 }

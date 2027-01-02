@@ -38,6 +38,7 @@ class FullPlayerPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final primary = Theme.of(context).colorScheme.primary;
     final playerState = ref.watch(playerControllerProvider);
     final song = playerState.currentSong;
 
@@ -113,8 +114,8 @@ class FullPlayerPage extends ConsumerWidget {
                                 children: [
                                   Text(
                                     song.isLocal
-                                        ? 'REPRODUCIENDO DESDE TU DISPOSITIVO'
-                                        : 'REPRODUCIENDO DESDE YOUTUBE',
+                                        ? 'TU DISPOSITIVO'
+                                        : 'YOUTUBE',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
@@ -125,11 +126,11 @@ class FullPlayerPage extends ConsumerWidget {
                                     ),
                                   ),
                                   const SizedBox(height: 2),
-                                  Text(
-                                    song.album,
+                                  const Text(
+                                    'Blue Up',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
                                       color: AppColors.textPrimary,
@@ -228,7 +229,7 @@ class FullPlayerPage extends ConsumerWidget {
                               ? Icons.favorite_rounded
                               : Icons.favorite_border_rounded,
                           color: isFavorite
-                              ? AppColors.primary
+                              ? primary
                               : AppColors.textPrimary,
                           size: 28,
                         ),
@@ -260,7 +261,7 @@ class FullPlayerPage extends ConsumerWidget {
                       icon: Icon(
                         Icons.shuffle_rounded,
                         color: playerState.isShuffleEnabled
-                            ? AppColors.primary
+                            ? primary
                             : AppColors.textSecondary,
                         size: 26,
                       ),
@@ -336,7 +337,7 @@ class FullPlayerPage extends ConsumerWidget {
                             : Icons.repeat_rounded,
                         color: playerState.repeatMode == RepeatModeOption.off
                             ? AppColors.textSecondary
-                            : AppColors.primary,
+                            : primary,
                         size: 26,
                       ),
                       onPressed: () {
@@ -445,6 +446,7 @@ class _SleepTimerActionButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final primary = Theme.of(context).colorScheme.primary;
     final timerState = ref.watch(sleepTimerProvider);
 
     if (!timerState.isActive) {
@@ -470,16 +472,16 @@ class _SleepTimerActionButton extends ConsumerWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.bedtime_rounded,
-              color: AppColors.primary,
+              color: primary,
               size: 20,
             ),
             const SizedBox(width: 4),
             Text(
               badgeText,
-              style: const TextStyle(
-                color: AppColors.primary,
+              style: TextStyle(
+                color: primary,
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
               ),

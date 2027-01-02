@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/main_shell_page.dart';
 import '../../../library/presentation/providers/library_provider.dart';
 import '../../../library/presentation/widgets/add_to_playlist_sheet.dart';
 import '../../../online/presentation/providers/online_provider.dart';
@@ -95,23 +96,16 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       playerControllerProvider.select((s) => s.currentSong?.id),
     );
 
-    return SafeArea(
-      child: Column(
+    return Scaffold(
+      resizeToAvoidBottomInset: false,
+      appBar: AppBar(
+        title: const Text('Buscar'),
+      ),
+      body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 16, 16, 12),
-            child: Text(
-              'Buscar',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
-              ),
-            ),
-          ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: TextField(
               controller: _controller,
               focusNode: _focusNode,
@@ -203,8 +197,9 @@ class _SourceChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Material(
-      color: selected ? AppColors.primary : AppColors.surfaceElevated,
+      color: selected ? colorScheme.primary : AppColors.surfaceElevated,
       borderRadius: BorderRadius.circular(20),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
@@ -218,7 +213,7 @@ class _SourceChip extends StatelessWidget {
                 Icon(
                   icon,
                   size: 16,
-                  color: selected ? Colors.black : AppColors.textPrimary,
+                  color: selected ? colorScheme.onPrimary : AppColors.textPrimary,
                 ),
                 const SizedBox(width: 6),
               ],
@@ -227,7 +222,7 @@ class _SourceChip extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: selected ? Colors.black : AppColors.textPrimary,
+                  color: selected ? colorScheme.onPrimary : AppColors.textPrimary,
                 ),
               ),
             ],
@@ -252,6 +247,7 @@ class _LocalResultsList extends ConsumerWidget {
     final query = ref.watch(searchQueryProvider);
     final filteredSongs = ref.watch(filteredSongsProvider);
     final favoriteIds = ref.watch(favoriteIdsProvider).value ?? const <int>{};
+    final bottomPadding = shellBottomPadding(ref);
 
     if (filteredSongs.isEmpty) {
       return Center(
@@ -266,7 +262,7 @@ class _LocalResultsList extends ConsumerWidget {
 
     return ListView.builder(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.only(bottom: 96),
+      padding: EdgeInsets.only(bottom: bottomPadding),
       itemExtent: 72,
       itemCount: filteredSongs.length,
       itemBuilder: (context, index) {
@@ -350,10 +346,12 @@ class _YoutubeResultsList extends ConsumerWidget {
     }
 
     final resultsAsync = ref.watch(youtubeSearchResultsProvider);
+    final primary = Theme.of(context).colorScheme.primary;
+    final bottomPadding = shellBottomPadding(ref);
 
     return resultsAsync.when(
-      loading: () => const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
+      loading: () => Center(
+        child: CircularProgressIndicator(color: primary),
       ),
       error: (error, _) => Center(
         child: Padding(
@@ -393,7 +391,7 @@ class _YoutubeResultsList extends ConsumerWidget {
 
         return ListView.builder(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.only(bottom: 96),
+          padding: EdgeInsets.only(bottom: bottomPadding),
           itemExtent: 72,
           itemCount: songs.length,
           itemBuilder: (context, index) {

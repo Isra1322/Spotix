@@ -22,11 +22,11 @@ Future<void> showSongOptionsSheet(
 }) {
   return showModalBottomSheet<void>(
     context: context,
-    backgroundColor: const Color(0xFF1E1E1E),
+    backgroundColor: AppColors.surfaceElevated,
     isScrollControlled: true,
     useSafeArea: true,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
     ),
     builder: (_) => SongOptionsBottomSheet(
       parentContext: context,
@@ -93,6 +93,7 @@ class SongOptionsBottomSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final primary = Theme.of(context).colorScheme.primary;
     final favoriteIds = ref.watch(favoriteIdsProvider).value ?? const <int>{};
     final isFavorite = favoriteIds.contains(song.id);
     final hasCustomArtwork = ref.watch(
@@ -201,14 +202,14 @@ class SongOptionsBottomSheet extends ConsumerWidget {
                   ? Icons.bedtime_rounded
                   : Icons.bedtime_outlined,
               color: timerState.isActive
-                  ? AppColors.primary
+                  ? primary
                   : AppColors.textPrimary,
             ),
             title: Text(
               'Temporizador de apagado',
               style: TextStyle(
                 color: timerState.isActive
-                    ? AppColors.primary
+                    ? primary
                     : AppColors.textPrimary,
               ),
             ),
@@ -217,8 +218,8 @@ class SongOptionsBottomSheet extends ConsumerWidget {
                     timerState.stopAtEndOfTrack
                         ? 'Al terminar la canción actual'
                         : 'Restante: ${timerState.formattedRemaining}',
-                    style: const TextStyle(
-                      color: AppColors.primary,
+                    style: TextStyle(
+                      color: primary,
                       fontSize: 12,
                     ),
                   )

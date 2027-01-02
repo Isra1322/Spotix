@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/main_shell_page.dart';
 import '../../../player/presentation/providers/player_provider.dart';
 import '../../../songs/presentation/widgets/delete_song_dialog.dart';
 import '../../../songs/presentation/widgets/edit_song_info_dialog.dart';
@@ -14,11 +15,13 @@ class MostPlayedPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final primary = Theme.of(context).colorScheme.primary;
     final rankedSongs = ref.watch(mostPlayedSongsProvider);
     final favoriteIds = ref.watch(favoriteIdsProvider).value ?? const <int>{};
     final currentSongId = ref.watch(
       playerControllerProvider.select((s) => s.currentSong?.id),
     );
+    final bottomPadding = shellBottomPadding(ref);
 
     final songs = rankedSongs.map((e) => e.song).toList();
 
@@ -29,9 +32,9 @@ class MostPlayedPage extends ConsumerWidget {
         actions: [
           if (songs.isNotEmpty)
             IconButton(
-              icon: const Icon(
+              icon: Icon(
                 Icons.play_circle_fill_rounded,
-                color: AppColors.primary,
+                color: primary,
                 size: 32,
               ),
               onPressed: () {
@@ -73,7 +76,7 @@ class MostPlayedPage extends ConsumerWidget {
               ),
             )
           : ListView.builder(
-              padding: const EdgeInsets.only(bottom: 96),
+              padding: EdgeInsets.only(bottom: bottomPadding),
               itemExtent: 72,
               itemCount: rankedSongs.length,
               itemBuilder: (context, index) {
@@ -90,7 +93,7 @@ class MostPlayedPage extends ConsumerWidget {
                           fontWeight: FontWeight.bold,
                           fontSize: 14,
                           color: index < 3
-                              ? AppColors.primary
+                              ? primary
                               : AppColors.textSecondary,
                         ),
                       ),

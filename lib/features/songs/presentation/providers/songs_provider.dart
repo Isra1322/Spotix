@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../library/presentation/providers/library_provider.dart';
 import '../../../player/presentation/providers/player_provider.dart';
@@ -147,4 +148,78 @@ final filteredSongsProvider = Provider<List<SongEntity>>((ref) {
 
   final songs = songsAsync.value?.songs ?? const <SongEntity>[];
   return searchUseCase(songs, query);
+});
+
+enum SongSortOrder {
+  newest,
+  oldest,
+  alphabetical,
+}
+
+class SongSortOrderNotifier extends Notifier<SongSortOrder> {
+  static const String _prefsKey = 'blue_up_song_sort_order';
+
+  @override
+  SongSortOrder build() {
+    _loadSavedOrder();
+    return SongSortOrder.newest;
+  }
+
+  Future<void> _loadSavedOrder() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final savedName = prefs.getString(_prefsKey);
+      if (savedName == null || savedName.isEmpty) return;
+      final match = SongSortOrder.values
+          .where((order) => order.name == savedName)
+          .firstOrNull;
+      if (match != null && match != state) {
+        state = match;
+      }
+    } catch (_) {
+      // Ignore SharedPreferences read errors and keep default order.
+    }
+  }
+
+  Future<void> setSortOrder(SongSortOrder order) async {
+    state = order;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_prefsKey, order.name);
+    } catch (_) {
+      // Ignore SharedPreferences write errors.
+    }
+  }
+}
+
+final songSortOrderProvider =
+    NotifierProvider<SongSortOrderNotifier, SongSortOrder>(
+  SongSortOrderNotifier.new,
+);
+
+final sortedSongsProvider = Provider<List<SongEntity>>((ref) {
+  final songsAsync = ref.watch(songsControllerProvider);
+  final sortOrder = ref.watch(songSortOrderProvider);
+  final songs = List<SongEntity>.from(
+    songsAsync.value?.songs ?? const <SongEntity>[],
+  );
+
+  switch (sortOrder) {
+    case SongSortOrder.newest:
+      songs.sort((a, b) {
+        final cmp = (b.dateAdded ?? 0).compareTo(a.dateAdded ?? 0);
+        return cmp != 0 ? cmp : b.id.compareTo(a.id);
+      });
+    case SongSortOrder.oldest:
+      songs.sort((a, b) {
+        final cmp = (a.dateAdded ?? 0).compareTo(b.dateAdded ?? 0);
+        return cmp != 0 ? cmp : a.id.compareTo(b.id);
+      });
+    case SongSortOrder.alphabetical:
+      songs.sort(
+        (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+      );
+  }
+
+  return songs;
 });

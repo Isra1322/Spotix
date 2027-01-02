@@ -1,7 +1,7 @@
 class AppConstants {
   AppConstants._();
 
-  static const String appName = 'Spotix';
+  static const String appName = 'Blue Up';
 
   // Database
   static const String databaseName = 'spotix.db';

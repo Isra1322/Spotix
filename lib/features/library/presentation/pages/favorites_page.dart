@@ -1,7 +1,8 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/main_shell_page.dart';
 import '../../../player/presentation/providers/player_provider.dart';
 import '../../../songs/presentation/widgets/delete_song_dialog.dart';
 import '../../../songs/presentation/widgets/edit_song_info_dialog.dart';
@@ -14,21 +15,23 @@ class FavoritesPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final primary = Theme.of(context).colorScheme.primary;
     final favoriteSongs = ref.watch(favoriteSongsProvider);
     final currentSongId = ref.watch(
       playerControllerProvider.select((s) => s.currentSong?.id),
     );
+    final bottomPadding = shellBottomPadding(ref);
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
       appBar: AppBar(
-        title: const Text('Tus me gusta'),
+        title: const Text('Favoritas'),
         actions: [
           if (favoriteSongs.isNotEmpty)
             IconButton(
-              icon: const Icon(
+              icon: Icon(
                 Icons.play_circle_fill_rounded,
-                color: AppColors.primary,
+                color: primary,
                 size: 32,
               ),
               onPressed: () {
@@ -48,7 +51,7 @@ class FavoritesPage extends ConsumerWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.favorite_border_rounded,
+                      Icons.star_border_rounded,
                       size: 56,
                       color: AppColors.textMuted,
                     ),
@@ -63,7 +66,7 @@ class FavoritesPage extends ConsumerWidget {
                     ),
                     SizedBox(height: 6),
                     Text(
-                      'Toca el corazón en cualquier canción para guardarla aquí.',
+                      'Marca tus canciones preferidas para guardarlas aquí.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: AppColors.textSecondary),
                     ),
@@ -72,7 +75,7 @@ class FavoritesPage extends ConsumerWidget {
               ),
             )
           : ListView.builder(
-              padding: const EdgeInsets.only(bottom: 96),
+              padding: EdgeInsets.only(bottom: bottomPadding),
               itemExtent: 72,
               itemCount: favoriteSongs.length,
               itemBuilder: (context, index) {

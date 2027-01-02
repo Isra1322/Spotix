@@ -1,18 +1,17 @@
-import 'dart:io';
-
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/main_shell_page.dart';
 import '../../../../core/widgets/song_artwork.dart';
 import '../../../equalizer/presentation/pages/equalizer_page.dart';
+import '../../../equalizer/presentation/providers/equalizer_provider.dart';
 import '../../../library/presentation/pages/favorites_page.dart';
 import '../../../library/presentation/pages/most_played_page.dart';
 import '../../../library/presentation/providers/library_provider.dart';
 import '../../../library/presentation/widgets/add_to_playlist_sheet.dart';
 import '../../../player/presentation/providers/player_provider.dart';
 import '../../../profile/presentation/pages/profile_settings_page.dart';
-import '../../../profile/presentation/providers/profile_provider.dart';
 import '../providers/songs_provider.dart';
 import '../widgets/delete_song_dialog.dart';
 import '../widgets/edit_song_info_dialog.dart';
@@ -21,32 +20,24 @@ import '../widgets/song_tile.dart';
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
 
-  String _greeting(String? userName) {
-    final hour = DateTime.now().hour;
-    final base = hour < 12
-        ? 'Buenos días'
-        : (hour < 19 ? 'Buenas tardes' : 'Buenas noches');
-    final trimmed = userName?.trim() ?? '';
-    return trimmed.isEmpty ? base : '$base, $trimmed';
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final songsAsync = ref.watch(songsControllerProvider);
-    final songs = songsAsync.value?.songs ?? const [];
+    final colorScheme = Theme.of(context).colorScheme;
+    final songs = ref.watch(sortedSongsProvider);
+    final sortOrder = ref.watch(songSortOrderProvider);
     final favoriteSongs = ref.watch(favoriteSongsProvider);
     final favoriteIds = ref.watch(favoriteIdsProvider).value ?? const <int>{};
     final mostPlayed = ref.watch(mostPlayedSongsProvider);
     final currentSongId = ref.watch(
       playerControllerProvider.select((s) => s.currentSong?.id),
     );
-    final profile = ref.watch(profileControllerProvider).value;
-    final avatarPath = profile?.avatarPath;
-    final hasAvatar =
-        avatarPath != null && File(avatarPath).existsSync();
+    final isEqEnabled = ref.watch(
+      equalizerControllerProvider.select((s) => s.isEnabled),
+    );
+    final bottomPadding = shellBottomPadding(ref);
 
     return RefreshIndicator(
-      color: AppColors.primary,
+      color: colorScheme.primary,
       backgroundColor: AppColors.surfaceElevated,
       onRefresh: () => ref.read(songsControllerProvider.notifier).refreshSongs(),
       child: CustomScrollView(
@@ -54,21 +45,49 @@ class HomePage extends ConsumerWidget {
           SliverAppBar(
             floating: true,
             backgroundColor: AppColors.background,
-            title: Text(
-              _greeting(profile?.name),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            title: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Blue Up',
+                  style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        colorScheme.primary,
+                        colorScheme.secondary,
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
             actions: [
               IconButton(
-                icon: const Icon(Icons.refresh_rounded),
-                tooltip: 'Actualizar canciones',
+                icon: const Icon(Icons.search_rounded),
+                tooltip: 'Buscar',
                 onPressed: () {
-                  ref.read(songsControllerProvider.notifier).refreshSongs();
+                  ref.read(mainTabIndexProvider.notifier).setIndex(1);
                 },
               ),
               IconButton(
-                icon: const Icon(Icons.graphic_eq_rounded),
+                icon: Icon(
+                  Icons.graphic_eq_rounded,
+                  color: isEqEnabled ? colorScheme.primary : null,
+                ),
                 tooltip: 'Ecualizador',
                 onPressed: () {
                   Navigator.of(context).push(
@@ -78,39 +97,21 @@ class HomePage extends ConsumerWidget {
                   );
                 },
               ),
-              Padding(
-                padding: const EdgeInsets.only(right: 12, left: 4),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const ProfileSettingsPage(),
-                      ),
-                    );
-                  },
-                  child: Tooltip(
-                    message: 'Perfil',
-                    child: CircleAvatar(
-                      radius: 17,
-                      backgroundColor: AppColors.surfaceElevated,
-                      backgroundImage:
-                          hasAvatar ? FileImage(File(avatarPath)) : null,
-                      child: !hasAvatar
-                          ? const Icon(
-                              Icons.person_rounded,
-                              size: 20,
-                              color: AppColors.textPrimary,
-                            )
-                          : null,
+              IconButton(
+                icon: const Icon(Icons.settings_rounded),
+                tooltip: 'Ajustes',
+                onPressed: () {
+                  Navigator.of(context, rootNavigator: true).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ProfileSettingsPage(),
                     ),
-                  ),
-                ),
+                  );
+                },
               ),
             ],
           ),
 
-          // Quick access cards (Favoritos & Más Escuchadas)
+          // Quick access cards (Favoritas & Más escuchadas)
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             sliver: SliverGrid(
@@ -118,14 +119,17 @@ class HomePage extends ConsumerWidget {
                 crossAxisCount: 2,
                 mainAxisSpacing: 10,
                 crossAxisSpacing: 10,
-                childAspectRatio: 3.0,
+                childAspectRatio: 2.8,
               ),
               delegate: SliverChildListDelegate([
                 _QuickAccessCard(
-                  title: 'Tus me gusta',
+                  title: 'Favoritas',
                   subtitle: '${favoriteSongs.length} canciones',
-                  icon: Icons.favorite_rounded,
-                  gradientColors: const [Color(0xFF450AF5), Color(0xFFC4EFD9)],
+                  icon: Icons.star_rounded,
+                  gradientColors: [
+                    colorScheme.primary,
+                    colorScheme.secondary,
+                  ],
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
@@ -138,7 +142,10 @@ class HomePage extends ConsumerWidget {
                   title: 'Más escuchadas',
                   subtitle: '${mostPlayed.length} en ranking',
                   icon: Icons.trending_up_rounded,
-                  gradientColors: const [Color(0xFF1DB954), Color(0xFF145A32)],
+                  gradientColors: [
+                    colorScheme.secondary,
+                    colorScheme.primary,
+                  ],
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
@@ -191,7 +198,7 @@ class HomePage extends ConsumerWidget {
                             SongArtwork(
                               songId: item.song.id,
                               size: 124,
-                              isCircular: true,
+                              borderRadius: 12,
                             ),
                             const SizedBox(height: 8),
                             Text(
@@ -202,7 +209,7 @@ class HomePage extends ConsumerWidget {
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
                                 color: currentSongId == item.song.id
-                                    ? AppColors.primary
+                                    ? colorScheme.primary
                                     : AppColors.textPrimary,
                               ),
                             ),
@@ -225,16 +232,15 @@ class HomePage extends ConsumerWidget {
             ),
           ],
 
-          // Recent songs section
+          // Tu música section
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Flexible(
+                  const Expanded(
                     child: Text(
-                      'Canciones recientes',
+                      'Tu música',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -252,6 +258,39 @@ class HomePage extends ConsumerWidget {
                         color: AppColors.textSecondary,
                       ),
                     ),
+                  PopupMenuButton<SongSortOrder>(
+                    icon: const Icon(
+                      Icons.sort_rounded,
+                      color: AppColors.textSecondary,
+                    ),
+                    tooltip: 'Ordenar canciones',
+                    color: AppColors.surfaceElevated,
+                    onSelected: (order) {
+                      ref
+                          .read(songSortOrderProvider.notifier)
+                          .setSortOrder(order);
+                    },
+                    itemBuilder: (_) => [
+                      _buildSortMenuItem(
+                        order: SongSortOrder.newest,
+                        label: 'Más recientes',
+                        current: sortOrder,
+                        primary: colorScheme.primary,
+                      ),
+                      _buildSortMenuItem(
+                        order: SongSortOrder.oldest,
+                        label: 'Más antiguas',
+                        current: sortOrder,
+                        primary: colorScheme.primary,
+                      ),
+                      _buildSortMenuItem(
+                        order: SongSortOrder.alphabetical,
+                        label: 'Alfabético (A-Z)',
+                        current: sortOrder,
+                        primary: colorScheme.primary,
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -304,7 +343,33 @@ class HomePage extends ConsumerWidget {
               },
             ),
 
-          const SliverToBoxAdapter(child: SizedBox(height: 96)),
+          SliverToBoxAdapter(child: SizedBox(height: bottomPadding)),
+        ],
+      ),
+    );
+  }
+
+  PopupMenuItem<SongSortOrder> _buildSortMenuItem({
+    required SongSortOrder order,
+    required String label,
+    required SongSortOrder current,
+    required Color primary,
+  }) {
+    final isSelected = order == current;
+    return PopupMenuItem<SongSortOrder>(
+      value: order,
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                color: isSelected ? primary : AppColors.textPrimary,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+              ),
+            ),
+          ),
+          if (isSelected) Icon(Icons.check_rounded, size: 18, color: primary),
         ],
       ),
     );
@@ -330,14 +395,14 @@ class _QuickAccessCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: AppColors.surfaceElevated,
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(10),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Row(
           children: [
             Container(
-              width: 54,
+              width: 52,
               height: double.infinity,
               decoration: BoxDecoration(
                 gradient: LinearGradient(
