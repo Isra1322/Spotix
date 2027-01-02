@@ -71,7 +71,7 @@ tasks.configureEach {
             listOf(flutterApkDir, releaseApkDir).forEach { dir ->
                 val sourceApk = File(dir, "app-release.apk")
                 if (sourceApk.exists()) {
-                    sourceApk.copyTo(File(dir, "Spotix.apk"), overwrite = true)
+                    sourceApk.copyTo(File(dir, "BlueUp.apk"), overwrite = true)
                 }
             }
         }
