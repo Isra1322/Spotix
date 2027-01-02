@@ -16,6 +16,7 @@ class SongTile extends StatelessWidget {
     this.onAddToPlaylist,
     this.onRemoveFromPlaylist,
     this.onEditInfo,
+    this.onChangeArtwork,
     this.onDeleteFromDevice,
     this.trailingAction,
     this.subtitleSuffix,
@@ -29,6 +30,7 @@ class SongTile extends StatelessWidget {
   final VoidCallback? onAddToPlaylist;
   final VoidCallback? onRemoveFromPlaylist;
   final VoidCallback? onEditInfo;
+  final VoidCallback? onChangeArtwork;
   final VoidCallback? onDeleteFromDevice;
   final Widget? trailingAction;
   final String? subtitleSuffix;
@@ -85,6 +87,7 @@ class SongTile extends StatelessWidget {
           if (onAddToPlaylist != null ||
               onRemoveFromPlaylist != null ||
               onEditInfo != null ||
+              onChangeArtwork != null ||
               onDeleteFromDevice != null)
             PopupMenuButton<String>(
               icon: const Icon(
@@ -97,6 +100,7 @@ class SongTile extends StatelessWidget {
                 if (value == 'add_playlist') onAddToPlaylist?.call();
                 if (value == 'remove_playlist') onRemoveFromPlaylist?.call();
                 if (value == 'edit_info') onEditInfo?.call();
+                if (value == 'change_artwork') onChangeArtwork?.call();
                 if (value == 'delete_device') onDeleteFromDevice?.call();
               },
               itemBuilder: (context) => [
@@ -130,6 +134,17 @@ class SongTile extends StatelessWidget {
                         Icon(Icons.edit_outlined, size: 20),
                         SizedBox(width: 12),
                         Text('Editar información'),
+                      ],
+                    ),
+                  ),
+                if (onChangeArtwork != null)
+                  const PopupMenuItem(
+                    value: 'change_artwork',
+                    child: Row(
+                      children: [
+                        Icon(Icons.image_outlined, size: 20),
+                        SizedBox(width: 12),
+                        Text('Cambiar portada'),
                       ],
                     ),
                   ),

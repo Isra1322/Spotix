@@ -11,6 +11,7 @@ import '../../../library/presentation/pages/most_played_page.dart';
 import '../../../library/presentation/providers/library_provider.dart';
 import '../../../library/presentation/widgets/add_to_playlist_sheet.dart';
 import '../../../player/presentation/providers/player_provider.dart';
+import '../../../player/presentation/widgets/song_options_sheet.dart';
 import '../../../profile/presentation/pages/profile_settings_page.dart';
 import '../providers/songs_provider.dart';
 import '../widgets/delete_song_dialog.dart';
@@ -335,6 +336,9 @@ class HomePage extends ConsumerWidget {
                   },
                   onEditInfo: () {
                     showEditSongInfoDialog(context, ref, song);
+                  },
+                  onChangeArtwork: () {
+                    pickAndSetCustomArtwork(context, song);
                   },
                   onDeleteFromDevice: () {
                     confirmAndDeleteSong(context, ref, song);

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/main_shell_page.dart';
 import '../../../player/presentation/providers/player_provider.dart';
+import '../../../player/presentation/widgets/song_options_sheet.dart';
 import '../../../songs/presentation/widgets/delete_song_dialog.dart';
 import '../../../songs/presentation/widgets/edit_song_info_dialog.dart';
 import '../../../songs/presentation/widgets/song_tile.dart';
@@ -99,6 +100,9 @@ class FavoritesPage extends ConsumerWidget {
                   },
                   onEditInfo: () {
                     showEditSongInfoDialog(context, ref, song);
+                  },
+                  onChangeArtwork: () {
+                    pickAndSetCustomArtwork(context, song);
                   },
                   onDeleteFromDevice: () {
                     confirmAndDeleteSong(context, ref, song);

@@ -10,9 +10,37 @@ import '../../../library/presentation/widgets/add_to_playlist_sheet.dart';
 import '../../../songs/domain/entities/song_entity.dart';
 import '../../../songs/presentation/widgets/delete_song_dialog.dart';
 import '../../../songs/presentation/widgets/edit_song_info_dialog.dart';
-import '../providers/sleep_timer_provider.dart';
 import 'share_song_sheet.dart';
-import 'sleep_timer_sheet.dart';
+
+Future<void> pickAndSetCustomArtwork(
+  BuildContext context,
+  SongEntity song,
+) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final notifier = container.read(customArtworksProvider.notifier);
+
+  try {
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 600,
+      maxHeight: 600,
+      imageQuality: 80,
+    );
+    if (picked == null) return;
+
+    final savedPath = await notifier.setCustomArtwork(song.id, picked.path);
+    if (savedPath != null) {
+      messenger?.showSnackBar(
+        const SnackBar(content: Text('Portada actualizada')),
+      );
+    }
+  } catch (e) {
+    messenger?.showSnackBar(
+      SnackBar(content: Text('No se pudo cambiar la portada: $e')),
+    );
+  }
+}
 
 Future<void> showSongOptionsSheet(
   BuildContext context,
@@ -48,32 +76,10 @@ class SongOptionsBottomSheet extends ConsumerWidget {
   final SongEntity song;
   final int? playlistId;
 
-  Future<void> _changeArtwork(BuildContext sheetContext, WidgetRef ref) async {
-    final notifier = ref.read(customArtworksProvider.notifier);
+  Future<void> _changeArtwork(BuildContext sheetContext) async {
     Navigator.of(sheetContext).pop();
-
-    try {
-      final picked = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 600,
-        maxHeight: 600,
-        imageQuality: 80,
-      );
-      if (picked == null) return;
-
-      final savedPath = await notifier.setCustomArtwork(song.id, picked.path);
-      if (parentContext.mounted && savedPath != null) {
-        ScaffoldMessenger.of(parentContext).showSnackBar(
-          const SnackBar(content: Text('Portada actualizada')),
-        );
-      }
-    } catch (e) {
-      if (parentContext.mounted) {
-        ScaffoldMessenger.of(parentContext).showSnackBar(
-          SnackBar(content: Text('No se pudo cambiar la portada: $e')),
-        );
-      }
-    }
+    if (!parentContext.mounted) return;
+    await pickAndSetCustomArtwork(parentContext, song);
   }
 
   Future<void> _restoreArtwork(
@@ -93,7 +99,6 @@ class SongOptionsBottomSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final primary = Theme.of(context).colorScheme.primary;
     final favoriteIds = ref.watch(favoriteIdsProvider).value ?? const <int>{};
     final isFavorite = favoriteIds.contains(song.id);
     final hasCustomArtwork = ref.watch(
@@ -101,7 +106,6 @@ class SongOptionsBottomSheet extends ConsumerWidget {
         (v) => v.value?.containsKey(song.id) ?? false,
       ),
     );
-    final timerState = ref.watch(sleepTimerProvider);
 
     final mediaQuery = MediaQuery.of(context);
     final bottomPadding =
@@ -196,41 +200,6 @@ class SongOptionsBottomSheet extends ConsumerWidget {
               }
             },
           ),
-          ListTile(
-            leading: Icon(
-              timerState.isActive
-                  ? Icons.bedtime_rounded
-                  : Icons.bedtime_outlined,
-              color: timerState.isActive
-                  ? primary
-                  : AppColors.textPrimary,
-            ),
-            title: Text(
-              'Temporizador de apagado',
-              style: TextStyle(
-                color: timerState.isActive
-                    ? primary
-                    : AppColors.textPrimary,
-              ),
-            ),
-            subtitle: timerState.isActive
-                ? Text(
-                    timerState.stopAtEndOfTrack
-                        ? 'Al terminar la canción actual'
-                        : 'Restante: ${timerState.formattedRemaining}',
-                    style: TextStyle(
-                      color: primary,
-                      fontSize: 12,
-                    ),
-                  )
-                : null,
-            onTap: () {
-              Navigator.of(context).pop();
-              if (parentContext.mounted) {
-                showSleepTimerSheet(parentContext);
-              }
-            },
-          ),
           if (song.isLocal) ...[
             ListTile(
               leading: const Icon(
@@ -321,7 +290,7 @@ class SongOptionsBottomSheet extends ConsumerWidget {
                 'Cambiar portada',
                 style: TextStyle(color: AppColors.textPrimary),
               ),
-              onTap: () => _changeArtwork(context, ref),
+              onTap: () => _changeArtwork(context),
             ),
             if (hasCustomArtwork)
               ListTile(
